@@ -43,6 +43,16 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 - `uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`
   start de app; `curl -s localhost:8000/health/live` geeft `{"status":"ok"}`.
 
+## Lokaal: de corpus-tool (sinds C03 eenheid A; geen Azure)
+- `uv run polbot-corpus validate --source ~/Projects/polbot-source-corpus/documents`: sidecars, unieke
+  `id`'s, bestandstypen en `access`; iedere fout als één regel `polbot-corpus: ...` en exitcode 1.
+- `uv run polbot-corpus build --source ~/Projects/polbot-source-corpus/documents --out build/`: valideert
+  eerst, schrijft dan `build/corpus.jsonl` (één chunk per regel) en `build/manifest.json` (corpuscommit en
+  aantal chunks per document). `build/` staat niet in Git; een tweede run geeft dezelfde bestanden.
+- Chunkgrootte en overlap komen uit `config/application.yaml` (`chunkSizeTokens`, `chunkOverlapPercent`),
+  gemeten met `tiktoken` (`cl100k_base`). Buiten de root van de repository: `--config <pad>`. Die codering downloadt `tiktoken` bij de eerste `build` eenmalig.
+- De corpuscommit is de `HEAD` van de corpusrepository: commit daar vóór een build.
+
 ## Container-runtime installeren (eenmalig, Colima)
 - `brew install colima docker docker-buildx`: de Linux-VM met de Docker-engine,
   het `docker`-commando en de buildx-plugin.

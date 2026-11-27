@@ -2,7 +2,7 @@
 # the members, the lock file and the settings of the checks.
 
 [tool.uv.workspace]
-members = ["apps/orchestrator"]
+members = ["apps/orchestrator", "corpus", "packages/contracts"]
 
 [dependency-groups]
 dev = [
@@ -15,7 +15,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-src = ["apps/orchestrator/src"]
+src = ["apps/orchestrator/src", "corpus/src", "packages/contracts/src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "D"]
@@ -27,10 +27,10 @@ convention = "google"
 "tests/**" = ["D"]
 
 [tool.pyright]
-include = ["apps", "tests"]
+include = ["apps", "corpus", "packages", "tests"]
 typeCheckingMode = "strict"
 pythonVersion = "3.13"
-extraPaths = ["apps/orchestrator/src"]
+extraPaths = ["apps/orchestrator/src", "corpus/src", "packages/contracts/src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
