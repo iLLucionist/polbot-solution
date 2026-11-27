@@ -2,7 +2,7 @@
 title: PolBot – voorwaarden en stap 0
 doel: De stappen om de echo-bot vanaf een lege subscription in Teams te krijgen, zodat ze te herhalen zijn
 bijgewerkt: 2026-11-27
-design_version: "0.30"
+design_version: "0.31"
 ---
 
 # Voorwaarden en stap 0
