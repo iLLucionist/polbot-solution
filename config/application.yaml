@@ -22,18 +22,20 @@ maxOutputTokens: 2000
 # Validity of a read link to a source (design §13.7).
 sourceLinkTtlHours: 24
 
-# Models: the recommended start values of design §17, "Aanbevolen modellen".
-# Deployment types are the SKU names Azure uses. C02 sets the models that have
-# quota now and the capacities, in thousands of tokens per minute (N-01).
-chatModel: gpt-6.1-terra
-chatModelVersion: "2026-10-26"
+# Models (design §17, "Aanbevolen modellen"). Until the requested quota is granted,
+# the models that have quota now (N-01): gpt-5.4-mini instead of gpt-6.1-terra, and
+# the same embedding model as regional Standard instead of Data Zone Standard.
+# foundation.bicep names each deployment after its model. Deployment types are the
+# SKU names Azure uses; capacities are in thousands of tokens per minute.
+chatModel: gpt-5.4-mini
+chatModelVersion: "2026-03-17"
 chatDeploymentType: DataZoneStandard
-chatCapacity: null
+chatCapacity: 100
 reasoningEffort: low
 embeddingModel: text-embedding-3-large
 embeddingModelVersion: "1"
-embeddingDeploymentType: DataZoneStandard
-embeddingCapacity: null
+embeddingDeploymentType: Standard
+embeddingCapacity: 350
 embeddingDimensions: 3072
 
 # Retrieval: candidates from Search, chunks passed to the model, and at most this

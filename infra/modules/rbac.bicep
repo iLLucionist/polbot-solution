@@ -1,5 +1,7 @@
-// Built-in role definitions and the role assignment type (design §12.3).
-// Generic: knows Azure roles, nothing of PolBot. It declares no resources.
+// Built-in role definitions, the role assignment types and the conversion of the rows
+// of an assignments file into role assignments (design §12.3).
+// Generic: knows Azure roles and the columns of the file, nothing of PolBot. It
+// declares no resources.
 
 // Every role of config/rbac/assignments.csv is here, also one that no module grants
 // yet: deploy-foundation.ps1 reads this table to check the CSV (design §12.3).
@@ -25,8 +27,53 @@ type roleAssignment = {
   principalId: string
 
   @description('Kind of principal.')
-  principalType: 'ServicePrincipal' | 'User'
+  principalType: principalType
 
   @description('Bare GUID of the role definition.')
   roleDefinitionId: string
 }
+
+@export()
+@description('Kind of principal a role is assigned to.')
+type principalType = 'ServicePrincipal' | 'User'
+
+@export()
+@description('A principal that a principalKey of the assignments file resolves to.')
+type principal = {
+  @description('Object ID of the principal.')
+  principalId: string
+
+  @description('Kind of principal.')
+  principalType: principalType
+}
+
+@export()
+@description('The principals of an assignments file by principalKey.')
+type principalMap = {
+  @description('The principal a key resolves to.')
+  *: principal
+}
+
+@export()
+@description('One row of the assignments file, as deploy-foundation.ps1 writes it for one environment.')
+type assignmentRow = {
+  @description('Key of the principal, such as orchestrator-mi.')
+  principalKey: string
+
+  @description('Key of the scope, such as search.')
+  scopeKey: string
+
+  @description('Name of the role: a key of roleDefinitionIds.')
+  roleDefinition: string
+}
+
+// A module grants the roles on its own scope; this picks its rows and resolves them
+// (design §12.3). deploy-foundation.ps1 has checked every key before Bicep runs.
+@export()
+@description('Returns the role assignments of the rows for one scope key, each principal key resolved through principals.')
+func roleAssignmentsFor(rows assignmentRow[], scopeKey string, principals principalMap) roleAssignment[] =>
+  map(filter(rows, row => row.scopeKey == scopeKey), row => {
+    principalId: principals[row.principalKey].principalId
+    principalType: principals[row.principalKey].principalType
+    roleDefinitionId: roleDefinitionIds[row.roleDefinition]
+  })

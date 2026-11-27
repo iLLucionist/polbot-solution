@@ -123,3 +123,24 @@ function Export-AssignmentFile {
     ConvertTo-Json @(Select-Assignment -Rows $rows -Environment $Environment) -Depth 3 | Set-Content -Path $path -WhatIf:$false
     return $relativePath
 }
+
+function Test-BuilderAssignment {
+    <#
+    .SYNOPSIS
+    Returns true when an assignment file holds a row for the builder.
+    .DESCRIPTION
+    The builder rows apply to a local rollout only (design §12.3); without them the
+    builder has no data role, and the readiness check that uses the builder's token
+    is skipped.
+    .PARAMETER Path
+    The file Export-AssignmentFile wrote.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)] [string] $Path
+    )
+
+    $rows = @(Get-Content $Path -Raw | ConvertFrom-Json)
+    return 'builder' -in $rows.principalKey
+}

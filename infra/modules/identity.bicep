@@ -14,3 +14,6 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' 
 
 @description('Object ID of the identity, for role assignments.')
 output principalId string = identity.properties.principalId
+
+@description('Client ID of the identity, with which the app asks for its tokens.')
+output clientId string = identity.properties.clientId

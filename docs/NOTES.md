@@ -34,7 +34,7 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   hetzelfde met `-Path tests/scripts` (`-Path` neemt één pad); geen uitvoer is schoon.
   Tests: `pwsh -c 'Invoke-Pester -Path tests/scripts'`; één bestand: `-Path tests/scripts/WhatIf.Tests.ps1`.
 - De basis van de scripts is `scripts/lib/PolBot.psd1`, met daarachter één module per onderwerp (sinds C01 eenheid A3):
-  generiek `Cli`, `ScriptError`, `WhatIf`, `KeyVault`, `DotEnv`, `Git`, `ContainerImage`; specifiek `Config`,
+  generiek `Cli`, `ScriptError`, `WhatIf`, `KeyVault`, `DotEnv`, `Git`, `ContainerImage`, `Readiness` (sinds C02); specifiek `Config`,
   `EnvironmentFile`, `Deployment`, `LocalOutput`, `Assignments`, `TeamsApp`. Welke functies er zijn:
   `pwsh -c 'Import-Module ./scripts/lib/PolBot.psd1; Get-Command -Module PolBot'`. Een nieuwe functie hoort ook in
   `FunctionsToExport` van het manifest.
@@ -89,12 +89,21 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   `environment`, `foundation` en `app`. Bekijken: `cat .local/outputs.sandbox.json`.
 - `deploy-foundation.ps1` controleert eerst `config/rbac/assignments.csv` (iedere rol moet in de tabel van
   `infra/modules/rbac.bicep` staan) en schrijft `infra/.generated/assignments.json`, ook met `-WhatIf`. Alleen dat bestand:
-  `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox -GenerateOnly`. Vanaf C02 nodig voor `az bicep build` van `foundation.bicep`.
+  `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox -GenerateOnly`. Sinds C02 nodig voor `az bicep build` van `foundation.bicep`:
+  die leest het bestand en geeft iedere module de rollen voor haar eigen `scopeKey` (design §12.3).
+- `deploy-foundation.ps1` controleert ook de modelsleutels van `config/application.yaml` (naam, versie, deploymenttype en
+  capaciteit van beide modellen): een lege waarde stopt het script vóór de uitrol.
+- Aan het eind van `deploy-foundation.ps1` staat de readiness-check (sinds C02): met jouw eigen Entra-token telt het de
+  indexen van Search en vraagt het één embedding op (een modelaanroep). Een nieuwe rol kan 5 tot 10 minuten nodig hebben:
+  iedere aanroep wordt tot tien keer geprobeerd, een minuut na elkaar, en `az` drukt bij iedere mislukte poging zijn fout af.
+  Zonder `builder`-regels in `assignments.json` slaat het de check over.
 - Beide scripts rollen uit via het parameterbestand van de omgeving (`infra/environments/sandbox.{foundation,app}.bicepparam`,
   sinds C01 eenheid A); dat kiest de omgeving, en dat van `app.bicep` leest de tag uit `IMAGE_TAG`, die `deploy-app.ps1` zet.
 - Tag van de draaiende image: `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query "properties.template.containers[0].image" -o tsv`.
 - `az deployment group show --name foundation --resource-group rg-polbot-poc-neu-01 --query properties.outputs`
-  toont de outputs van de foundation: `registryName` en `keyVaultName`.
+  toont de outputs van de foundation: `registryName` en `keyVaultName`, sinds C02 ook `storageAccountName`,
+  `storageBlobEndpoint`, `searchServiceName`, `searchEndpoint`, `foundryName`, `foundryEndpoint`, `chatDeploymentName`,
+  `embeddingDeploymentName` en `orchestratorIdentityClientId` (design §12.2).
 - De what-if van `app.bicep` zonder wijziging eindigt met `no changes that what-if can see`, met drie regels
   `unknown` (de registry-server, de image en het endpoint van de bot: what-if rekent `reference()` niet uit,
   dus ook een nieuwe tag staat daar) en negen `ignored` (standaardwaarden van Azure, in
@@ -192,6 +201,20 @@ secret zelf verandert niet: het gaat van vault naar vault, en een nieuw client s
   `az keyvault delete --name <oude vault> --resource-group rg-polbot-poc-neu-01` en `az keyvault purge --name <oude vault>`.
   Tussen die twee haalt `az keyvault recover --name <oude vault>` hem nog terug; de purge is definitief.
 - Daarna hoort `az keyvault list-deleted` leeg te zijn.
+
+## Storage, Search en Foundry (C02; design §12.4, §17)
+Storage staat in North Europe, Search en Foundry in Sweden Central (`searchRegion`, `aiRegion`). Nergens een key:
+alles loopt via Entra-rollen uit `config/rbac/assignments.csv`.
+- Keys uit (D21): `az search service show --name srch-polbot-poc-swc-01 --resource-group rg-polbot-poc-neu-01 --query disableLocalAuth`,
+  `az cognitiveservices account show --name aif-polbot-poc-swc-01 --resource-group rg-polbot-poc-neu-01 --query properties.disableLocalAuth`
+  geven `true`; `az storage account show --name stpolbotpocneu01 --resource-group rg-polbot-poc-neu-01 --query allowSharedKeyAccess` geeft `false`.
+- Modeldeployments: `az cognitiveservices account deployment list --name aif-polbot-poc-swc-01 --resource-group rg-polbot-poc-neu-01 --query "[].{naam:name, model:properties.model.name, versie:properties.model.version, type:sku.name, capaciteit:sku.capacity}" -o table`.
+  Een deployment heet naar zijn model; een ander model in `config/application.yaml` geeft een nieuwe deployment naast de
+  oude, die je daarna met `az cognitiveservices account deployment delete` weghaalt (N-01).
+- Quotum in Sweden Central: ``az cognitiveservices usage list -l swedencentral --query "[?limit > `0`].{quota:name.value, limit:limit, used:currentValue}" -o table``.
+- Rollen van de orchestrator, ook die op een resource: `az role assignment list --all --assignee <principalId van id-polbot-orchestrator-poc-neu-01> --query "[].{rol:roleDefinitionName, scope:scope}" -o table`.
+  Zonder `--all` ontbreken de rollen op een resource.
+- Search Basic kost ongeveer € 2,20 per dag zolang de service bestaat en kan niet worden gepauzeerd (design §16).
 
 ## Opruimen en terugdraaien
 - De app weg: `az containerapp delete --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --yes`.

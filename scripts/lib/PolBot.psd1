@@ -20,6 +20,7 @@
         'Deployment.psm1',
         'LocalOutput.psm1',
         'Assignments.psm1',
+        'Readiness.psm1',
         'TeamsApp.psm1'
     )
     FunctionsToExport = @(
@@ -47,6 +48,8 @@
         'Get-NamingConfig',
         'Get-EnvironmentConfigError',
         'Get-EnvironmentConfig',
+        'Get-ApplicationConfigError',
+        'Get-ApplicationConfig',
         'Get-ResourceGroupName',
         'Get-RegionConfig',
         'Get-EnvironmentStartValue',
@@ -62,6 +65,10 @@
         'Select-Assignment',
         'Get-RoleDefinitionName',
         'Export-AssignmentFile',
+        'Test-BuilderAssignment',
+        'Get-IndexListRequest',
+        'Get-EmbeddingRequest',
+        'Invoke-ReadinessCheck',
         'Get-TeamsAppUpdateArgumentList',
         'Get-AccentColorArgumentList'
     )

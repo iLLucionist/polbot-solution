@@ -96,3 +96,64 @@ Describe 'Select-Assignment' {
         $selected | Should -BeNullOrEmpty
     }
 }
+
+Describe 'Test-BuilderAssignment' {
+    It 'is true for a file with a builder row' {
+        $path = Join-Path $TestDrive 'assignments.json'
+        Set-Content $path '[{"principalKey": "orchestrator-mi", "scopeKey": "search", "roleDefinition": "r"}, {"principalKey": "builder", "scopeKey": "search", "roleDefinition": "r"}]'
+
+        $applies = Test-BuilderAssignment -Path $path
+
+        $applies | Should -BeTrue
+    }
+
+    It 'is false for a file without a builder row' {
+        $path = Join-Path $TestDrive 'assignments.json'
+        Set-Content $path '[{"principalKey": "orchestrator-mi", "scopeKey": "search", "roleDefinition": "r"}]'
+
+        $applies = Test-BuilderAssignment -Path $path
+
+        $applies | Should -BeFalse
+    }
+
+    It 'is false for a file without rows' {
+        $path = Join-Path $TestDrive 'assignments.json'
+        Set-Content $path '[]'
+
+        $applies = Test-BuilderAssignment -Path $path
+
+        $applies | Should -BeFalse
+    }
+}
+
+# deploy-foundation.ps1 checks the CSV against two lists that must stay equal to what
+# foundation.bicep resolves (design §12.3, N-17). Both sides are read as text.
+Describe 'The keys of deploy-foundation.ps1' {
+    BeforeAll {
+        # The values assigned to a variable of the script, read with the PowerShell parser.
+        $script:ast = [System.Management.Automation.Language.Parser]::ParseFile("$PSScriptRoot/../../scripts/deploy-foundation.ps1", [ref]$null, [ref]$null)
+        function Get-ScriptList([string] $Name) {
+            $isAssignment = { param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($node.Left)" -eq "`$$Name" }
+            $assignment = $script:ast.Find($isAssignment, $true)
+            $assignment.Right.FindAll({ param($node) $node -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true).Value
+        }
+
+        $script:foundation = Get-Content "$PSScriptRoot/../../infra/foundation.bicep" -Raw
+    }
+
+    It 'lists the scope keys that foundation.bicep hands to its modules' {
+        $handed = [regex]::Matches($foundation, "roleAssignmentsFor\(assignments, '([\w-]+)'") | ForEach-Object { $_.Groups[1].Value }
+
+        $listed = Get-ScriptList -Name 'scopeKeys'
+
+        ($listed | Sort-Object) | Should -Be ($handed | Sort-Object)
+    }
+
+    It 'lists the principal keys that foundation.bicep resolves' {
+        $resolved = [regex]::Matches($foundation, "(?m)^\s+'?([\w-]+)'?: \{ principalId:") | ForEach-Object { $_.Groups[1].Value }
+
+        $listed = Get-ScriptList -Name 'principalKeys'
+
+        ($listed | Sort-Object) | Should -Be ($resolved | Sort-Object)
+    }
+}

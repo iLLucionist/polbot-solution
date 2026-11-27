@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     # Remove, then import, instead of -Force: in one Pester run -Force left later files
     # calling the functions of the first import, and their mocks of az missed them.
     Get-Module PolBot | Remove-Module
@@ -245,6 +245,41 @@ Describe 'Get-EnvironmentConfigError' {
         $problems = @(Get-EnvironmentConfigError -Config $config -Naming (Get-NamingFixture) -Environment 'sandbox')
 
         $problems | Should -Be @("searchRegion 'westeurope' has no code under regions in config/naming.yaml")
+    }
+}
+
+Describe 'Get-ApplicationConfigError' {
+    BeforeDiscovery {
+        # Every key of application.yaml that a Bicep entry reads as application.<key>; not the file name itself.
+        $entries = 'foundation.bicep', 'app.bicep' | ForEach-Object { Join-Path $PSScriptRoot "../../infra/$_" }
+        $applicationKeys = Select-String -Path $entries -Pattern '\bapplication\.(?!yaml\b)(\w+)' -AllMatches |
+            ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+    }
+
+    It 'finds nothing wrong in the application file of the repository' {
+        $config = Get-ConfigFile -Path 'application.yaml'
+
+        $problems = @(Get-ApplicationConfigError -Config $config)
+
+        $problems | Should -BeNullOrEmpty
+    }
+
+    It 'names a capacity without a value' {
+        $config = Get-ConfigFile -Path 'application.yaml'
+        $config.chatCapacity = $null
+
+        $problems = @(Get-ApplicationConfigError -Config $config)
+
+        $problems | Should -Be @('chatCapacity is missing or empty')
+    }
+
+    It 'names a missing <_>, which a Bicep entry reads' -ForEach $applicationKeys {
+        $config = Get-ConfigFile -Path 'application.yaml'
+        $config.Remove($_)
+
+        $problems = @(Get-ApplicationConfigError -Config $config)
+
+        $problems | Should -Be @("$_ is missing or empty")
     }
 }
 

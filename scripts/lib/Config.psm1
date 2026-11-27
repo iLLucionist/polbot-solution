@@ -1,6 +1,6 @@
-﻿# Reading and validating the configuration of PolBot: config/naming.yaml and
-# config/environments/<env>.yaml (design §12.1, §12.2). Specific: knows the keys
-# that Bicep and the scripts read. Length and characters of a name per type are
+﻿# Reading and validating the configuration of PolBot: config/naming.yaml,
+# config/environments/<env>.yaml and config/application.yaml (design §12.1, §12.2).
+# Specific: knows the keys that Bicep and the scripts read. Length and characters of a name per type are
 # checked later, in the config validation of M0-afronding (design §12.2).
 # Uses no other module.
 
@@ -171,5 +171,44 @@ function Get-EnvironmentConfig {
     $config = Get-ConfigFile -Path $path
     $problems = @(Get-EnvironmentConfigError -Config $config -Naming (Get-NamingConfig) -Environment $Environment)
     if ($problems) { throw "config/$path is not valid: $($problems -join '; ')." }
+    return $config
+}
+
+function Get-ApplicationConfigError {
+    <#
+    .SYNOPSIS
+    Returns what is wrong in the content of config/application.yaml for a rollout; nothing when it is valid.
+    .DESCRIPTION
+    Checks the model keys that foundation.bicep reads: each needs a value. Azure
+    would otherwise refuse a missing capacity only at the model deployment (N-17).
+    The app checks the rest of the file itself when it starts (design §12.1).
+    .PARAMETER Config
+    The content of config/application.yaml.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $Config
+    )
+
+    $filled = 'chatModel', 'chatModelVersion', 'chatDeploymentType', 'chatCapacity',
+    'embeddingModel', 'embeddingModelVersion', 'embeddingDeploymentType', 'embeddingCapacity'
+    foreach ($key in $filled) {
+        if ($null -eq $Config[$key] -or '' -eq $Config[$key]) { "$key is missing or empty" }
+    }
+}
+
+function Get-ApplicationConfig {
+    <#
+    .SYNOPSIS
+    Returns the content of config/application.yaml after checking it; stops with every problem at once.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param()
+
+    $config = Get-ConfigFile -Path 'application.yaml'
+    $problems = @(Get-ApplicationConfigError -Config $config)
+    if ($problems) { throw "config/application.yaml is not valid: $($problems -join '; ')." }
     return $config
 }
