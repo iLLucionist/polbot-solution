@@ -30,6 +30,7 @@ BeforeAll {
             primaryRegion        = 'northeurope'
             aiRegion             = 'swedencentral'
             searchRegion         = 'swedencentral'
+            searchSku            = 'basic'
             botClientId          = ''
             teamsAppId           = ''
             allowedUserObjectIds = @()
@@ -136,6 +137,13 @@ Describe 'Get-NamingConfigError' {
 }
 
 Describe 'Get-EnvironmentConfigError' {
+    BeforeDiscovery {
+        # Every key of the environment file that foundation.bicep or app.bicep reads as config.<key>.
+        $entries = 'foundation.bicep', 'app.bicep' | ForEach-Object { Join-Path $PSScriptRoot "../../infra/$_" }
+        $bicepKeys = Select-String -Path $entries -Pattern '\bconfig\.(\w+)' -AllMatches |
+            ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+    }
+
     It 'finds nothing wrong in the sandbox file of the repository' {
         $config = Get-ConfigFile -Path 'environments/sandbox.yaml'
         $naming = Get-ConfigFile -Path 'naming.yaml'
@@ -186,11 +194,48 @@ Describe 'Get-EnvironmentConfigError' {
 
     It 'names a key that may be empty but is missing' {
         $config = Get-EnvironmentFixture
-        $config.Remove('allowedUserObjectIds')
+        $config.Remove('teamsAppId')
 
         $problems = @(Get-EnvironmentConfigError -Config $config -Naming (Get-NamingFixture) -Environment 'sandbox')
 
-        $problems | Should -Be @('allowedUserObjectIds is missing')
+        $problems | Should -Be @('teamsAppId is missing')
+    }
+
+    It 'refuses an allowlist key without a value' {
+        $config = Get-EnvironmentFixture
+        $config.allowedUserObjectIds = $null
+
+        $problems = @(Get-EnvironmentConfigError -Config $config -Naming (Get-NamingFixture) -Environment 'sandbox')
+
+        $problems | Should -Be @('allowedUserObjectIds is not a list')
+    }
+
+    It 'refuses an allowlist written as one text' {
+        $config = Get-EnvironmentFixture
+        $config.allowedUserObjectIds = '00000000-0000-0000-0000-000000000003'
+
+        $problems = @(Get-EnvironmentConfigError -Config $config -Naming (Get-NamingFixture) -Environment 'sandbox')
+
+        $problems | Should -Be @('allowedUserObjectIds is not a list')
+    }
+
+    It 'names a missing searchSku' {
+        $config = Get-EnvironmentFixture
+        $config.Remove('searchSku')
+
+        $problems = @(Get-EnvironmentConfigError -Config $config -Naming (Get-NamingFixture) -Environment 'sandbox')
+
+        $problems | Should -Be @('searchSku is missing or empty')
+    }
+
+    # Bicep reports no missing key since environments[environment] (N-17): this check is the one early catch.
+    It 'names a missing <_>, which a Bicep entry reads' -ForEach $bicepKeys {
+        $config = Get-EnvironmentFixture
+        $config.Remove($_)
+
+        $problems = @(Get-EnvironmentConfigError -Config $config -Naming (Get-NamingFixture) -Environment 'sandbox')
+
+        $problems -like "$_ *" | Should -Not -BeNullOrEmpty
     }
 
     It 'names a region without a code' {

@@ -107,10 +107,11 @@ function Get-EnvironmentConfigError {
     .SYNOPSIS
     Returns what is wrong in the content of config/environments/<env>.yaml; nothing when it is valid.
     .DESCRIPTION
-    Checks the keys that Bicep and the scripts read today. Most need a value; 0 and
-    false count as a value. botClientId and teamsAppId stay empty until teams app
-    create (design §12.4), and an empty allowedUserObjectIds lets everyone in the
-    tenant in (design §7.3), so those three only need to be there.
+    Checks the keys that Bicep and the scripts read. Most need a value; 0 and false
+    count as a value. botClientId and teamsAppId stay empty until teams app create
+    (design §12.4), so those two only need to be there. allowedUserObjectIds must
+    be a list: an empty list lets everyone in the tenant in, a missing setting is a
+    start error (design §7.3, §17), so a key without a value is refused.
     .PARAMETER Config
     The content of the environment file.
     .PARAMETER Naming
@@ -129,15 +130,16 @@ function Get-EnvironmentConfigError {
     # The environment needs a code, or no name can be made for it.
     if (-not $Naming['environments'].Contains($Environment)) { "environment '$Environment' has no code under environments in config/naming.yaml" }
 
-    # The keys that need a value, and the ones that may be empty.
+    # The keys that need a value, the ones that may be empty, and the allowlist.
     $filled = 'tenantId', 'subscriptionId', 'resourceGroup', 'builderObjectId', 'primaryRegion', 'aiRegion', 'searchRegion',
-    'searchIndexName', 'appLogRetentionDays', 'cpu', 'memory', 'minReplicas', 'maxReplicas'
+    'searchSku', 'searchIndexName', 'appLogRetentionDays', 'cpu', 'memory', 'minReplicas', 'maxReplicas'
     foreach ($key in $filled) {
         if ($null -eq $Config[$key] -or '' -eq $Config[$key]) { "$key is missing or empty" }
     }
-    foreach ($key in 'botClientId', 'teamsAppId', 'allowedUserObjectIds') {
+    foreach ($key in 'botClientId', 'teamsAppId') {
         if (-not $Config.Contains($key)) { "$key is missing" }
     }
+    if ($Config['allowedUserObjectIds'] -isnot [System.Collections.IList]) { 'allowedUserObjectIds is not a list' }
 
     # Each region needs a code, or no name can be made for what stands there.
     foreach ($key in 'primaryRegion', 'aiRegion', 'searchRegion') {

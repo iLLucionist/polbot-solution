@@ -29,7 +29,8 @@ function Get-LocalAppValue {
     Returns the values of an environment that the local app needs next to the deployment outputs.
     .DESCRIPTION
     The tenant ID, the builder's object ID (the dev principal of /v1/chat), the
-    allowlist and the index name (design §12.1, §5.2). An empty allowlist stays a list.
+    allowlist and the index name (design §12.1, §5.2). The allowlist goes through
+    as it is: Get-EnvironmentConfig has checked that it is a list.
     .PARAMETER Config
     The environment configuration.
     #>
@@ -39,11 +40,10 @@ function Get-LocalAppValue {
         [Parameter(Mandatory)] [System.Collections.IDictionary] $Config
     )
 
-    $allowlist = $Config['allowedUserObjectIds']
     return [ordered]@{
         tenantId             = $Config['tenantId']
         builderObjectId      = $Config['builderObjectId']
-        allowedUserObjectIds = $allowlist ? @($allowlist) : @()
+        allowedUserObjectIds = $Config['allowedUserObjectIds']
         searchIndexName      = $Config['searchIndexName']
     }
 }

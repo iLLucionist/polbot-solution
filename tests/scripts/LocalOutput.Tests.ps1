@@ -33,7 +33,7 @@ Describe 'Get-LocalAppValue' {
     }
 
     It 'keeps one allowed user as a list in the JSON' {
-        $config = [ordered]@{ tenantId = 't'; builderObjectId = 'b'; allowedUserObjectIds = 'u1'; searchIndexName = 'i' }
+        $config = [ordered]@{ tenantId = 't'; builderObjectId = 'b'; allowedUserObjectIds = @('u1'); searchIndexName = 'i' }
 
         $json = Get-LocalAppValue -Config $config | ConvertTo-Json -Compress
 
@@ -41,7 +41,7 @@ Describe 'Get-LocalAppValue' {
     }
 
     It 'keeps an empty allowlist as an empty list in the JSON' {
-        $config = [ordered]@{ tenantId = 't'; builderObjectId = 'b'; allowedUserObjectIds = $null; searchIndexName = 'i' }
+        $config = [ordered]@{ tenantId = 't'; builderObjectId = 'b'; allowedUserObjectIds = @(); searchIndexName = 'i' }
 
         $json = Get-LocalAppValue -Config $config | ConvertTo-Json -Compress
 
