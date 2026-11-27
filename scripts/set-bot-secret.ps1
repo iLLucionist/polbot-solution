@@ -29,7 +29,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot/lib/PolBot.psm1" -Force
+Import-Module "$PSScriptRoot/lib/PolBot.psd1" -Force
 
 # Read the environment, the vault from the foundation deployment and the secret name from the naming rules.
 $root = (Resolve-Path "$PSScriptRoot/..").Path

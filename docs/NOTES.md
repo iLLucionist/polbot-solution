@@ -32,7 +32,10 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   `IMAGE_TAG=<tag> az bicep build-params --file infra/environments/sandbox.app.bicepparam --stdout`.
 - PowerShell: `pwsh -c 'Invoke-ScriptAnalyzer -Path scripts -Recurse -Settings ./PSScriptAnalyzerSettings.psd1'`, en
   hetzelfde met `-Path tests/scripts` (`-Path` neemt één pad); geen uitvoer is schoon.
-  Tests: `pwsh -c 'Invoke-Pester -Path tests/scripts'`.
+  Tests: `pwsh -c 'Invoke-Pester -Path tests/scripts'`; één bestand: `-Path tests/scripts/WhatIf.Tests.ps1`.
+- De basis van de scripts is `scripts/lib/PolBot.psd1`, met daarachter één module per onderwerp (`Cli`, `WhatIf`,
+  `KeyVault`, `DotEnv`, `Config`, `EnvironmentFile`, `Deployment`, `TeamsApp`; sinds C01 eenheid A3). Welke functies
+  er zijn: `pwsh -c 'Import-Module ./scripts/lib/PolBot.psd1; Get-Command -Module PolBot'`.
 - `uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`
   start de app; `curl -s localhost:8000/health/live` geeft `{"status":"ok"}`.
 

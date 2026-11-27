@@ -29,8 +29,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot/lib/PolBot.psm1" -Force
-Import-Module "$PSScriptRoot/lib/InitEnvironment.psm1" -Force
+Import-Module "$PSScriptRoot/lib/PolBot.psd1" -Force
 
 # Work out the new regions and group name from the current file and the naming rules.
 $naming = Get-Content "$PSScriptRoot/../config/naming.yaml" -Raw | ConvertFrom-Yaml

@@ -1,5 +1,8 @@
 BeforeAll {
-    Import-Module "$PSScriptRoot/../../scripts/lib/InitEnvironment.psm1" -Force
+    # Remove, then import, instead of -Force: in one Pester run -Force left later files
+    # calling the functions of the first import, and their mocks of az missed them.
+    Get-Module PolBot | Remove-Module
+    Import-Module "$PSScriptRoot/../../scripts/lib/PolBot.psd1"
 
     $script:naming = @{
         workload      = 'polbot'
@@ -162,32 +165,32 @@ Describe 'ConvertTo-EnvironmentYaml' {
 
 Describe 'Read-Choice' {
     BeforeEach {
-        Mock Read-Host { '' } -ModuleName InitEnvironment
+        Mock Read-Host { '' } -ModuleName EnvironmentFile
     }
 
     It 'takes the parameter without asking' {
         $value = Read-Choice -Question 'Region' -Proposal 'westeurope' -Given 'swedencentral' -Current 'northeurope'
 
         $value | Should -Be 'swedencentral'
-        Should -Invoke Read-Host -ModuleName InitEnvironment -Times 0
+        Should -Invoke Read-Host -ModuleName EnvironmentFile -Times 0
     }
 
     It 'keeps the current value without asking' {
         $value = Read-Choice -Question 'Region' -Proposal 'westeurope' -Current 'northeurope'
 
         $value | Should -Be 'northeurope'
-        Should -Invoke Read-Host -ModuleName InitEnvironment -Times 0
+        Should -Invoke Read-Host -ModuleName EnvironmentFile -Times 0
     }
 
     It 'asks with -Force and takes the proposal on an empty answer' {
         $value = Read-Choice -Question 'Region' -Proposal 'westeurope' -Current 'northeurope' -Force
 
         $value | Should -Be 'westeurope'
-        Should -Invoke Read-Host -ModuleName InitEnvironment -Times 1
+        Should -Invoke Read-Host -ModuleName EnvironmentFile -Times 1
     }
 
     It 'takes the answer when one is given' {
-        Mock Read-Host { 'swedencentral' } -ModuleName InitEnvironment
+        Mock Read-Host { 'swedencentral' } -ModuleName EnvironmentFile
 
         $value = Read-Choice -Question 'Region' -Proposal 'westeurope'
 

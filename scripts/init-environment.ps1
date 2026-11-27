@@ -32,7 +32,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-Import-Module "$PSScriptRoot/lib/InitEnvironment.psm1" -Force
+Import-Module "$PSScriptRoot/lib/PolBot.psd1" -Force
 
 # Read the naming rules and the current environment file, if there is one.
 $root = Split-Path -Parent $PSScriptRoot

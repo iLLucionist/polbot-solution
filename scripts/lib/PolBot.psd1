@@ -1,0 +1,47 @@
+﻿# The base of the deploy scripts (design §12.4, "De basis"): one module with
+# one entry. A script imports this manifest and nothing else; behind it is one
+# file per subject, generic ones first, then the ones that fill in PolBot's values.
+@{
+    ModuleVersion     = '1.0.0'
+    GUID              = '5b8f3c2e-7a41-4d0b-9c6e-2f1a8d4e6b93'
+    Description       = 'Shared functions of the PolBot deploy scripts.'
+    PowerShellVersion = '7.0'
+    RequiredModules   = @('powershell-yaml')
+    NestedModules     = @(
+        'Cli.psm1',
+        'WhatIf.psm1',
+        'KeyVault.psm1',
+        'DotEnv.psm1',
+        'Config.psm1',
+        'EnvironmentFile.psm1',
+        'Deployment.psm1',
+        'TeamsApp.psm1'
+    )
+    FunctionsToExport = @(
+        'Get-CommandName',
+        'Invoke-Az',
+        'Invoke-TeamsCli',
+        'Get-ResourceType',
+        'Get-DeltaKind',
+        'Expand-WhatIfDelta',
+        'ConvertTo-WhatIfLine',
+        'Get-WhatIfSummary',
+        'Format-WhatIfVerdict',
+        'Format-WhatIfReport',
+        'Invoke-WhatIf',
+        'Copy-VaultSecret',
+        'Get-EnvFileValue',
+        'Get-EnvironmentConfig',
+        'Get-ResourceGroupName',
+        'Get-RegionConfig',
+        'ConvertTo-EnvironmentYaml',
+        'Read-Choice',
+        'Initialize-ResourceGroup',
+        'Get-DeploymentOutput',
+        'Get-TeamsAppUpdateArgumentList',
+        'Get-AccentColorArgumentList'
+    )
+    CmdletsToExport   = @()
+    VariablesToExport = @()
+    AliasesToExport   = @()
+}

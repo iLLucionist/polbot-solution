@@ -163,9 +163,25 @@ General:
 - Every script: `[CmdletBinding()]`, typed `param`, `Set-StrictMode -Version Latest`,
   `$ErrorActionPreference = 'Stop'`. Approved Verb-Noun names for functions.
 - A script is thin and does one thing: read parameters, call functions from
-  `scripts/lib/PolBot.psm1`. `deploy.ps1` only runs the other scripts in order.
-- In the module, functions that compute or validate are separate from functions
-  that call `az`. One function wraps the `az` call: retry, exit code, one error format.
+  the base. It imports `scripts/lib/PolBot.psd1` and nothing else. `deploy.ps1`
+  only runs the other scripts in order.
+- The base is one module with one entry, the manifest `scripts/lib/PolBot.psd1`,
+  and one `.psm1` per subject behind it (`NestedModules`; design §12.4, "De
+  basis"). Generic to specific: a generic module knows nothing of PolBot and
+  takes everything as parameters (calling `az`, the what-if summary, the image
+  tag); a specific module fills in PolBot's values (config, outputs, the CSV
+  roles). A new subject is a new module, not a longer one; a module stays well
+  under 300 lines. Name in a module's header comment which other modules it uses.
+- Functions that compute or validate are separate from functions that call
+  `az`, `git` or `teams`. One function wraps each CLI: retry, exit code, one
+  error format.
+- One error format: a script prints `<script>.ps1: <message>` on a failure and
+  exits with 1. A script that runs another with `&` checks `$?` after it.
+- Pester: one `tests/scripts/<Module>.Tests.ps1` per module. Mock a CLI (`az`,
+  `teams`, `git`) with `-ModuleName` of the module that calls it; never mock our
+  own functions. A test file removes the module and imports the manifest again
+  in `BeforeAll`, not with `-Force`: with `-Force` a later file in the same run
+  kept calling the functions of the first import, and its mocks missed them.
 - Never print a secret value.
 - Checks: PSScriptAnalyzer; Pester for the computing and validating functions.
 

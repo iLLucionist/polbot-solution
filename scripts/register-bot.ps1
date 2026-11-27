@@ -28,8 +28,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot/lib/PolBot.psm1" -Force
-Import-Module "$PSScriptRoot/lib/InitEnvironment.psm1" -Force
+Import-Module "$PSScriptRoot/lib/PolBot.psd1" -Force
 
 # Read the environment: it says whether the bot exists, and gets the new IDs below.
 $root = (Resolve-Path "$PSScriptRoot/..").Path

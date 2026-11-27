@@ -19,7 +19,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot/lib/PolBot.psm1" -Force
+Import-Module "$PSScriptRoot/lib/PolBot.psd1" -Force
 
 # Read the environment: name, region and subscription of the group come from there.
 $config = Get-EnvironmentConfig -Environment $Environment
@@ -41,14 +41,7 @@ if ($PSCmdlet.ShouldProcess($group, 'Deploy foundation.bicep')) {
     Write-Output "Deployed foundation.bicep: $($deployment.properties.provisioningState)."
 }
 else {
-    # Split the what-if into changes, what it cannot evaluate and known noise (design §12.4).
+    # Show each change, what what-if cannot evaluate and the known noise, then one verdict (design §12.4).
     $knownNoise = Get-Content "$PSScriptRoot/../config/whatif-noise.yaml" -Raw | ConvertFrom-Yaml
-    $whatIf = Invoke-Az -Arguments (@('deployment', 'group', 'what-if', '--no-pretty-print') + $target + $template)
-    $summary = Get-WhatIfSummary -Changes $whatIf.changes -KnownNoise $knownNoise
-
-    # Show each line, then one verdict that promises no more than what-if knows.
-    $summary.Changes | ForEach-Object { "  change   $_" }
-    $summary.Unknown | ForEach-Object { "  unknown  $_" }
-    $summary.Ignored | ForEach-Object { "  ignored  $_" }
-    Write-Output (Format-WhatIfVerdict -Template 'foundation.bicep' -Summary $summary)
+    Invoke-WhatIf -Arguments ($target + $template) -Template 'foundation.bicep' -KnownNoise $knownNoise
 }

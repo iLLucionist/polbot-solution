@@ -22,7 +22,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-Import-Module "$PSScriptRoot/lib/PolBot.psm1" -Force
+Import-Module "$PSScriptRoot/lib/PolBot.psd1" -Force
 
 # Read the environment and the registry name from the foundation deployment.
 $config = Get-EnvironmentConfig -Environment $Environment
@@ -54,14 +54,7 @@ if ($PSCmdlet.ShouldProcess($group, 'Deploy app.bicep')) {
     Write-Output "Liveness: https://$($deployment.properties.outputs.fqdn.value)/health/live"
 }
 else {
-    # Split the what-if into changes, what it cannot evaluate and known noise (design §12.4).
+    # Show each change, what what-if cannot evaluate and the known noise, then one verdict (design §12.4).
     $knownNoise = Get-Content "$root/config/whatif-noise.yaml" -Raw | ConvertFrom-Yaml
-    $whatIf = Invoke-Az -Arguments (@('deployment', 'group', 'what-if', '--no-pretty-print') + $target + $template)
-    $summary = Get-WhatIfSummary -Changes $whatIf.changes -KnownNoise $knownNoise
-
-    # Show each line, then one verdict that promises no more than what-if knows.
-    $summary.Changes | ForEach-Object { "  change   $_" }
-    $summary.Unknown | ForEach-Object { "  unknown  $_" }
-    $summary.Ignored | ForEach-Object { "  ignored  $_" }
-    Write-Output (Format-WhatIfVerdict -Template 'app.bicep' -Summary $summary)
+    Invoke-WhatIf -Arguments ($target + $template) -Template 'app.bicep' -KnownNoise $knownNoise
 }

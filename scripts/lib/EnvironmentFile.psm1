@@ -1,8 +1,8 @@
-﻿#Requires -Modules powershell-yaml
-
-# Functions for scripts/init-environment.ps1 (design §12.4). Kept apart from the
-# script so Pester loads them without running the interactive part. C01 moves
-# what is shared into PolBot.psm1.
+﻿# Creating and completing config/environments/<env>.yaml, for init-environment.ps1,
+# switch-region.ps1 and register-bot.ps1 (design §12.4). Specific: proposes the
+# resource group name from config/naming.yaml, the one place where a script applies
+# the naming rules (design §12.2).
+# Uses no other module.
 
 function Get-ResourceGroupName {
     <#
