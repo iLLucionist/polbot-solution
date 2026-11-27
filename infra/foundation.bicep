@@ -13,8 +13,9 @@ var location = config.primaryRegion
 // Six characters: the full thirteen do not fit in a Key Vault name (design §12.2).
 var suffix = take(uniqueString(resourceGroup().id), 6)
 
-// Computed once: the registry module and the output both use it.
+// Computed once: the module and the output of each both use it.
 var registryName = compactName('containerRegistry', environment, location, suffix)
+var keyVaultName = compactName('keyVault', environment, location, suffix)
 
 // Log retention of the workspace; C01 moves it to config as appLogRetentionDays.
 var logRetentionDays = 30
@@ -69,7 +70,7 @@ module containerAppsEnvironment 'modules/container-apps-environment.bicep' = {
 module keyVault 'modules/key-vault.bicep' = {
   name: 'keyVault'
   params: {
-    name: compactName('keyVault', environment, location, suffix)
+    name: keyVaultName
     location: location
     tenantId: config.tenantId
     softDeleteRetentionInDays: 7
@@ -88,7 +89,11 @@ module keyVault 'modules/key-vault.bicep' = {
   }
 }
 
-// The registry name for deploy-app.ps1, which builds the image there: scripts
-// take names from deployment outputs and build none themselves (design §12.2).
+// The registry name for deploy-app.ps1, which builds the image there, and the vault
+// name for set-bot-secret.ps1: scripts take names from deployment outputs and build
+// none themselves (design §12.2).
 @description('Name of the container registry.')
 output registryName string = registryName
+
+@description('Name of the Key Vault.')
+output keyVaultName string = keyVaultName

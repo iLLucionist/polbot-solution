@@ -1,6 +1,7 @@
 // Application of the sandbox environment, first version (design §12.4, §17 step 0):
-// the Container App. Specific: reads config, finds the foundation by name and
-// composes the generic module. Unit D adds the bot credentials, unit E the bot resource.
+// the Container App, with the bot credentials once botClientId is in the config.
+// Specific: reads config, finds the foundation by name and composes the generic
+// module. Unit E adds the bot resource.
 
 import { resourceName, compactName } from 'modules/naming.bicep'
 
@@ -20,6 +21,23 @@ var suffix = take(uniqueString(resourceGroup().id), 6)
 
 // The one port of the app: the same in the Dockerfile, the ingress and the probes (design §12.4).
 var port = 8000
+
+// The bot secret stays in Key Vault under one fixed name; the app gets its address,
+// without a version, and never the value (design §4.1, §12.4).
+// az.environment(): the variable environment above hides the function.
+var botSecretName = loadYamlContent('../config/naming.yaml').secretNames.botClientSecret
+var keyVaultName = compactName('keyVault', environment, location, suffix)
+var botSecretUrl = 'https://${keyVaultName}${az.environment().suffixes.keyvaultDns}/secrets/${botSecretName}'
+
+// Before teams app create there is no bot: without CLIENT_ID the SDK refuses every
+// message with 401 (design §4.1). With it, the SDK needs all three.
+var hasBot = !empty(config.botClientId)
+var botSecrets = [{ name: botSecretName, keyVaultUrl: botSecretUrl }]
+var botEnvironmentVariables = [
+  { name: 'CLIENT_ID', value: config.botClientId }
+  { name: 'TENANT_ID', value: config.tenantId }
+  { name: 'CLIENT_SECRET', secretRef: botSecretName }
+]
 
 // Foundation resources, found by the names the naming functions give.
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' existing = {
@@ -51,6 +69,8 @@ module containerApp 'modules/container-app.bicep' = {
     readinessPath: '/health/ready'
     cpu: cpu
     memory: memory
+    keyVaultSecrets: hasBot ? botSecrets : []
+    environmentVariables: hasBot ? botEnvironmentVariables : []
     minReplicas: 1
     maxReplicas: 1
   }

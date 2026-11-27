@@ -50,7 +50,12 @@ Na `switch-region.ps1` veranderen de namen; de actuele staan in
 - `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox -WhatIf`, daarna zonder `-WhatIf`.
 - `pwsh ./scripts/deploy-app.ps1 -Environment sandbox -ImageTag <tag> -WhatIf`, daarna zonder `-WhatIf`.
 - `az deployment group show --name foundation --resource-group rg-polbot-poc-neu-01 --query properties.outputs`
-  toont de outputs van de foundation, zoals `registryName`.
+  toont de outputs van de foundation: `registryName` en `keyVaultName`.
+- De what-if van `app.bicep` zonder wijziging eindigt met `no changes that what-if can see`, met twee regels
+  `unknown` (de registry-server en de image: what-if rekent `reference()` niet uit, dus ook een nieuwe tag
+  staat daar) en vijf `ignored` (standaardwaarden van Azure, in `config/whatif-noise.yaml`).
+- What-if maskeert alles wat op een secret lijkt: de naam van het secret en `secretRef` staan er als `*******`,
+  ook bij `CLIENT_ID` en `TENANT_ID`, waar de template geen `secretRef` zet.
 
 ## De Container App bekijken
 - Adres: `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query properties.configuration.ingress.fqdn -o tsv`
@@ -77,9 +82,32 @@ Na `switch-region.ps1` veranderen de namen; de actuele staan in
 - Log van een build: `az acr task logs --registry crpolbotpocneu01<suffix> --run-id <run-id>`
 - Een image weg: `az acr repository delete --name crpolbotpocneu01<suffix> --image orchestrator:<tag> --yes`
 
+## Bot-registratie en secret (C00 eenheid D, eenmalig per omgeving; design §4.1, §12.4)
+Vooraf: `teams login` en `az login` op dezelfde tenant (`teams status`), en de app is één keer uitgerold.
+- `pwsh ./scripts/register-bot.ps1 -Environment sandbox -Name PolBot` draait `teams app create --azure` met subscription en
+  resourcegroep uit de config en het adres van de Container App uit de uitrol, schrijft `botClientId` en `teamsAppId` in
+  `config/environments/sandbox.yaml` en zet de scope van de bot op `personal`. De CLI schrijft `CLIENT_ID`, `CLIENT_SECRET`
+  en `TENANT_ID` naar `.env` in de repositorymap. Een tweede run registreert niets en zet alleen de scope opnieuw.
+  Met `-WhatIf` doet het niets.
+- Draai tot `.env` weg is geen `uv run pytest` of `uvicorn`: de SDK laadt dat bestand bij het importeren.
+- `pwsh ./scripts/set-bot-secret.ps1 -Environment sandbox` leest `CLIENT_SECRET` uit `.env`, zet het in de vault, drukt
+  alleen het ID van het secret af en verwijdert `.env`. Met `-WhatIf` leest het het bestand en verandert het niets. De naam
+  van de vault komt uit de output `keyVaultName` van de foundation: ontbreekt die, draai dan eerst `deploy-foundation.ps1`.
+  Hetzelfde script bij rouleren en na een teardown.
+- Daarna `config/environments/sandbox.yaml` committen en `deploy-app.ps1` draaien.
+- Vervaldatum van het secret, voor N-02: `az ad app credential list --id <botClientId> --query "[].endDateTime" -o tsv`
+- Installatielink opnieuw: `teams app get <teamsAppId> --install-link`
+- Terug: `az bot delete --name <botClientId> --resource-group rg-polbot-poc-neu-01`, `az ad app delete --id <botClientId>`,
+  de Teams-app verwijderen in de Developer Portal (de CLI kan dat niet), en `botClientId` en `teamsAppId` weer leeg maken.
+
 ## Key Vault (vanaf C00 eenheid D)
 - `az keyvault secret show --vault-name kvpolbot<suffix> --name bot-client-secret --query "{id:id, enabled:attributes.enabled}"`
   Nooit zonder `--query`: dan drukt het commando de waarde af.
+- De verwijzing op de app: `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query properties.configuration.secrets`
+  toont naam, `keyVaultUrl` en identiteit, geen waarde.
+- De variabelen van de container: hetzelfde met `--query "properties.template.containers[0].env"`; `CLIENT_SECRET` heeft alleen een `secretRef`.
+- De rol van de identiteit op de vault: `az role assignment list --scope $(az keyvault show --name kvpolbot<suffix> --query id -o tsv) --query "[].{rol:roleDefinitionName, soort:principalType}" -o table`
+  toont Key Vault Secrets User (ServicePrincipal) en Key Vault Secrets Officer (User).
 
 ## Opruimen en terugdraaien
 - De app weg: `az containerapp delete --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --yes`.

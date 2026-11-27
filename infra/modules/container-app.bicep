@@ -1,4 +1,26 @@
-// Container App with public ingress, health probes and a user-assigned identity. Generic.
+// Container App with public ingress, health probes, a user-assigned identity and
+// secrets that stay in Key Vault. Generic.
+
+@description('A secret of the app whose value stays in Key Vault.')
+type keyVaultSecret = {
+  @description('Name of the secret on the app.')
+  name: string
+
+  @description('Address of the secret in the vault; without a version the app follows the latest one.')
+  keyVaultUrl: string
+}
+
+@description('An environment variable of the container: a plain value, or the name of an app secret.')
+type environmentVariable = {
+  @description('Name of the variable.')
+  name: string
+
+  @description('Plain value; left out when secretRef is given.')
+  value: string?
+
+  @description('Name of the app secret that holds the value; left out when value is given.')
+  secretRef: string?
+}
 
 @description('Name of the app; also the name of its one container.')
 param name string
@@ -12,7 +34,7 @@ param environmentId string
 @description('Workload profile of the environment the app runs on, such as Consumption.')
 param workloadProfileName string
 
-@description('Resource ID of the user-assigned identity the app runs as and pulls with.')
+@description('Resource ID of the user-assigned identity the app runs as, pulls with and reads Key Vault with.')
 param identityId string
 
 @description('Login server of the registry, such as myregistry.azurecr.io.')
@@ -36,13 +58,19 @@ param cpu string
 @description('Memory of the container, such as 0.5Gi.')
 param memory string
 
+@description('Secrets of the app that reference Key Vault; the identity needs Key Vault Secrets User on the vault.')
+param keyVaultSecrets keyVaultSecret[]
+
+@description('Environment variables of the container.')
+param environmentVariables environmentVariable[]
+
 @description('Minimum number of replicas.')
 param minReplicas int
 
 @description('Maximum number of replicas.')
 param maxReplicas int
 
-// The app: pulls with the identity, serves HTTPS on a public address.
+// The app: pulls and reads its secrets with the identity, serves HTTPS on a public address.
 resource app 'Microsoft.App/containerApps@2026-07-01' = {
   name: name
   location: location
@@ -56,6 +84,9 @@ resource app 'Microsoft.App/containerApps@2026-07-01' = {
     configuration: {
       ingress: { external: true, targetPort: port, transport: 'auto' }
       registries: [{ server: registryServer, identity: identityId }]
+      secrets: [
+        for secret in keyVaultSecrets: { name: secret.name, keyVaultUrl: secret.keyVaultUrl, identity: identityId }
+      ]
     }
     template: {
       containers: [
@@ -63,6 +94,7 @@ resource app 'Microsoft.App/containerApps@2026-07-01' = {
           name: name
           image: image
           resources: { cpu: json(cpu), memory: memory }
+          env: environmentVariables
           probes: [
             { type: 'Liveness', httpGet: { path: livenessPath, port: port } }
             { type: 'Readiness', httpGet: { path: readinessPath, port: port } }

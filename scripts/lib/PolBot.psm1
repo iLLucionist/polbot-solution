@@ -1,15 +1,15 @@
 ﻿#Requires -Modules powershell-yaml
 
 # Base for the deploy scripts (design §12.4). First version from C00: read the
-# environment configuration, call az and read a deployment output. C01 adds retry,
-# writing outputs and validation (N-06).
+# environment configuration, call az and the Teams CLI, read a deployment output, read
+# a key from a .env file and summarise a what-if. C01 adds retry, writing outputs and validation (N-06).
 
-function Get-AzCommandName {
+function Get-CommandName {
     <#
     .SYNOPSIS
-    Returns the az command without its options, for error messages: an option value can be a secret.
+    Returns a CLI command without its options, for error messages: an option value can be a secret.
     .PARAMETER Arguments
-    The az arguments, without "az".
+    The arguments of the command, without the name of the CLI.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -38,7 +38,29 @@ function Invoke-Az {
     # Empty output comes back as it is; some commands, such as group delete, print nothing.
     if ($LASTEXITCODE -eq 0) { return $output ? ($output | ConvertFrom-Json) : $output }
 
-    throw "az $(Get-AzCommandName -Arguments $Arguments) failed with exit code $LASTEXITCODE."
+    throw "az $(Get-CommandName -Arguments $Arguments) failed with exit code $LASTEXITCODE."
+}
+
+function Invoke-TeamsCli {
+    <#
+    .SYNOPSIS
+    Runs one command of the Teams CLI and returns its JSON output as objects. The only function that calls teams.
+    .DESCRIPTION
+    With --json the CLI asks no questions and reports an error as JSON; the error of
+    this function repeats that report. The builder runs teams login beforehand.
+    .PARAMETER Arguments
+    The teams arguments, without "teams" and without --json.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string[]] $Arguments
+    )
+
+    # Run the CLI; its exit code says whether it worked.
+    $output = & teams @Arguments --json
+    if ($LASTEXITCODE -eq 0) { return $output | ConvertFrom-Json }
+
+    throw "teams $(Get-CommandName -Arguments $Arguments) failed with exit code ${LASTEXITCODE}: $($output -join ' ')"
 }
 
 function Get-EnvironmentConfig {
@@ -117,6 +139,36 @@ function Get-DeploymentOutput {
     return $outputs.$Name.value
 }
 
+function Get-EnvFileValue {
+    <#
+    .SYNOPSIS
+    Returns the value of one key from the lines of a .env file, without quotes around it.
+    .DESCRIPTION
+    The key must be there exactly once and have a value. An error names the key
+    and never a value: the value can be a secret.
+    .PARAMETER Lines
+    The lines of the file, each as KEY=value.
+    .PARAMETER Name
+    The key, such as CLIENT_SECRET.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [AllowEmptyString()] [string[]] $Lines,
+        [Parameter(Mandatory)] [string] $Name
+    )
+
+    # The lines that set this key: exactly one, or the file is not what the Teams CLI wrote.
+    $prefix = "$Name="
+    $found = @($Lines | Where-Object { $_.StartsWith($prefix) })
+    if ($found.Count -ne 1) { throw "Expected one line $prefix in the file, found $($found.Count)." }
+
+    # The value, without spaces or quotes around it.
+    $value = $found[0].Substring($prefix.Length).Trim().Trim('"', "'")
+    if (-not $value) { throw "$Name is empty in the file." }
+    return $value
+}
+
 function Get-ResourceType {
     <#
     .SYNOPSIS
@@ -168,6 +220,35 @@ function Get-DeltaKind {
     return [pscustomobject]@{ Kind = 'change'; Reason = $values }
 }
 
+function Expand-WhatIfDelta {
+    <#
+    .SYNOPSIS
+    Returns the property changes inside one what-if delta, each with its full path.
+    .DESCRIPTION
+    what-if nests the changes of an array under children, with paths relative to
+    their parent. A delta without children is one change and is returned as it is.
+    .PARAMETER Delta
+    One entry of the delta of a change, as az deployment group what-if returns it.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Delta
+    )
+
+    # A change of its own: nothing to unpack.
+    if (-not $Delta.children) { return $Delta }
+
+    # The changes inside, with the parent's path in front: an index for an array item, a name otherwise.
+    foreach ($child in $Delta.children) {
+        $path = if ($Delta.propertyChangeType -eq 'Array') { "$($Delta.path)[$($child.path)]" } else { "$($Delta.path).$($child.path)" }
+        $inner = [pscustomobject]@{
+            path = $path; propertyChangeType = $child.propertyChangeType
+            before = $child.before; after = $child.after; children = $child.children
+        }
+        Expand-WhatIfDelta -Delta $inner
+    }
+}
+
 function ConvertTo-WhatIfLine {
     <#
     .SYNOPSIS
@@ -195,10 +276,11 @@ function ConvertTo-WhatIfLine {
         return [pscustomobject]@{ Kind = 'unknown'; Line = "Role assignment on $($Matches[1]): what-if cannot evaluate its name before the deployment" }
     }
 
-    # A changed resource: each property change gets its own kind.
+    # A changed resource: each property change gets its own kind, also one inside an array.
     if ($Change.changeType -eq 'Modify') {
         $knownPaths = @($KnownNoise[(Get-ResourceType -Name $name)])
-        $lines = foreach ($delta in $Change.delta) {
+        $deltas = foreach ($delta in $Change.delta) { Expand-WhatIfDelta -Delta $delta }
+        $lines = foreach ($delta in $deltas) {
             $kind = Get-DeltaKind -Delta $delta -KnownPaths $knownPaths
             [pscustomobject]@{ Kind = $kind.Kind; Line = "Modify $name $($delta.path): $($kind.Reason)" }
         }

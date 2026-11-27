@@ -2,15 +2,15 @@ BeforeAll {
     Import-Module "$PSScriptRoot/../../scripts/lib/PolBot.psm1" -Force
 }
 
-Describe 'Get-AzCommandName' {
+Describe 'Get-CommandName' {
     It 'keeps the command and drops the options' {
-        $name = Get-AzCommandName -Arguments 'group', 'create', '--name', 'rg-x', '--location', 'westeurope'
+        $name = Get-CommandName -Arguments 'group', 'create', '--name', 'rg-x', '--location', 'westeurope'
 
         $name | Should -Be 'group create'
     }
 
     It 'keeps a command without options whole' {
-        $name = Get-AzCommandName -Arguments 'account', 'show'
+        $name = Get-CommandName -Arguments 'account', 'show'
 
         $name | Should -Be 'account show'
     }
@@ -43,6 +43,29 @@ Describe 'Invoke-Az' {
         $call = { Invoke-Az -Arguments 'keyvault', 'secret', 'set', '--value', 'not-a-real-secret' }
 
         $call | Should -Throw -ExpectedMessage 'az keyvault secret set failed with exit code 3.'
+    }
+}
+
+Describe 'Invoke-TeamsCli' {
+    AfterEach {
+        $global:LASTEXITCODE = 0
+    }
+
+    It 'asks for JSON and returns the output as objects' {
+        Mock teams { $global:LASTEXITCODE = 0; '{"teamsAppId": "made-up-app", "botId": "made-up-bot"}' } -ModuleName PolBot
+
+        $result = Invoke-TeamsCli -Arguments 'app', 'create', '--name', 'x'
+
+        $result.botId | Should -Be 'made-up-bot'
+        Should -Invoke teams -ModuleName PolBot -ParameterFilter { $args[-1] -eq '--json' }
+    }
+
+    It 'names the failed command without its options and repeats what the CLI reported' {
+        Mock teams { $global:LASTEXITCODE = 1; '{"ok": false, "error": {"code": "AUTH_REQUIRED", "message": "Not logged in."}}' } -ModuleName PolBot
+
+        $call = { Invoke-TeamsCli -Arguments 'app', 'create', '--name', 'x' }
+
+        $call | Should -Throw -ExpectedMessage 'teams app create failed with exit code 1: *Not logged in.*'
     }
 }
 
@@ -124,6 +147,48 @@ Describe 'Get-DeploymentOutput' {
     }
 }
 
+Describe 'Get-EnvFileValue' {
+    It 'returns the value of the key' {
+        $lines = 'CLIENT_ID=made-up-id', 'CLIENT_SECRET=made~up.Value_1', 'TENANT_ID=made-up-tenant'
+
+        $value = Get-EnvFileValue -Lines $lines -Name 'CLIENT_SECRET'
+
+        $value | Should -Be 'made~up.Value_1'
+    }
+
+    It 'leaves out quotes around the value' {
+        $lines = @('CLIENT_SECRET="-made~up.Value_2"')
+
+        $value = Get-EnvFileValue -Lines $lines -Name 'CLIENT_SECRET'
+
+        $value | Should -Be '-made~up.Value_2'
+    }
+
+    It 'fails when the key is missing' {
+        $lines = @('CLIENT_ID=made-up-id')
+
+        $call = { Get-EnvFileValue -Lines $lines -Name 'CLIENT_SECRET' }
+
+        $call | Should -Throw -ExpectedMessage 'Expected one line CLIENT_SECRET= in the file, found 0.'
+    }
+
+    It 'fails when the key is there twice, without showing a value' {
+        $lines = 'CLIENT_SECRET=made-up-one', 'CLIENT_SECRET=made-up-two'
+
+        $call = { Get-EnvFileValue -Lines $lines -Name 'CLIENT_SECRET' }
+
+        $call | Should -Throw -ExpectedMessage 'Expected one line CLIENT_SECRET= in the file, found 2.'
+    }
+
+    It 'fails when the value is empty' {
+        $lines = @('CLIENT_SECRET=')
+
+        $call = { Get-EnvFileValue -Lines $lines -Name 'CLIENT_SECRET' }
+
+        $call | Should -Throw -ExpectedMessage 'CLIENT_SECRET is empty in the file.'
+    }
+}
+
 Describe 'Get-ResourceType' {
     It 'gives namespace and type of a top-level resource' {
         $type = Get-ResourceType -Name 'Microsoft.KeyVault/vaults/kv-x'
@@ -135,6 +200,41 @@ Describe 'Get-ResourceType' {
         $type = Get-ResourceType -Name 'Microsoft.Storage/storageAccounts/st-x/blobServices/default'
 
         $type | Should -Be 'Microsoft.Storage/storageAccounts/blobServices'
+    }
+}
+
+Describe 'Expand-WhatIfDelta' {
+    It 'returns a change without changes inside as it is' {
+        $delta = [pscustomobject]@{ path = 'properties.retentionInDays'; propertyChangeType = 'Modify'; before = 30; after = 60; children = $null }
+
+        $leaves = @(Expand-WhatIfDelta -Delta $delta)
+
+        $leaves | Should -HaveCount 1
+        $leaves[0].path | Should -Be 'properties.retentionInDays'
+    }
+
+    It 'gives a change inside an array item its full path, with the index' {
+        $image = [pscustomobject]@{ path = 'image'; propertyChangeType = 'Modify'; before = 'a:1'; after = 'a:2'; children = $null }
+        $item = [pscustomobject]@{ path = '0'; propertyChangeType = 'Modify'; before = $null; after = $null; children = @($image) }
+        $delta = [pscustomobject]@{ path = 'properties.template.containers'; propertyChangeType = 'Array'; before = $null; after = $null; children = @($item) }
+
+        $leaves = @(Expand-WhatIfDelta -Delta $delta)
+
+        $leaves | Should -HaveCount 1
+        $leaves[0].path | Should -Be 'properties.template.containers[0].image'
+        $leaves[0].before | Should -Be 'a:1'
+        $leaves[0].after | Should -Be 'a:2'
+    }
+
+    It 'returns an item added to an array as one change' {
+        $item = [pscustomobject]@{ path = '1'; propertyChangeType = 'Create'; before = $null; after = [pscustomobject]@{ name = 'x' }; children = $null }
+        $delta = [pscustomobject]@{ path = 'properties.configuration.secrets'; propertyChangeType = 'Array'; before = $null; after = $null; children = @($item) }
+
+        $leaves = @(Expand-WhatIfDelta -Delta $delta)
+
+        $leaves | Should -HaveCount 1
+        $leaves[0].path | Should -Be 'properties.configuration.secrets[1]'
+        $leaves[0].propertyChangeType | Should -Be 'Create'
     }
 }
 
@@ -201,6 +301,19 @@ Describe 'Get-WhatIfSummary' {
         $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise
 
         $summary.Changes | Should -Be @('Modify Microsoft.OperationalInsights/workspaces/log-x properties.retentionInDays: 30 -> 60')
+    }
+
+    It 'reads the changes inside an array one by one' {
+        $image = [pscustomobject]@{ path = 'image'; propertyChangeType = 'Modify'; before = 'cr.azurecr.io/a:1'; after = "[format('{0}/a:1', reference('x').loginServer)]"; children = $null }
+        $env = [pscustomobject]@{ path = 'env'; propertyChangeType = 'Create'; before = $null; after = @([pscustomobject]@{ name = 'CLIENT_ID'; value = 'abc' }); children = $null }
+        $item = [pscustomobject]@{ path = '0'; propertyChangeType = 'Modify'; before = $null; after = $null; children = @($image, $env) }
+        $delta = [pscustomobject]@{ path = 'properties.template.containers'; propertyChangeType = 'Array'; before = $null; after = $null; children = @($item) }
+        $changes = @([pscustomobject]@{ changeType = 'Modify'; resourceId = "$group/Microsoft.App/containerApps/ca-x"; delta = @($delta) })
+
+        $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise
+
+        $summary.Unknown | Should -Be @('Modify Microsoft.App/containerApps/ca-x properties.template.containers[0].image: what-if cannot evaluate this value before the deployment')
+        $summary.Changes | Should -Be @('Modify Microsoft.App/containerApps/ca-x properties.template.containers[0].env: null -> [{"name":"CLIENT_ID","value":"abc"}]')
     }
 
     It 'marks a role assignment whose name depends on the deployment as not evaluable' {
