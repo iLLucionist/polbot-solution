@@ -1,0 +1,15 @@
+# Secrets and local state
+.env*
+.local/
+
+# Generated
+infra/.generated/
+build/
+.venv/
+__pycache__/
+
+# Local link to the design repository
+docs/design
+
+# macOS
+.DS_Store
