@@ -62,8 +62,9 @@ Describe 'Get-SourceUploadRequest' {
         $script:request[$script:request.IndexOf('--account-name') + 1] | Should -Be 'stmadeup01'
     }
 
-    It 'uploads only the files of the given type' {
-        $script:request[$script:request.IndexOf('--pattern') + 1] | Should -Be '*.docx'
+    # PowerShell expands a separate *.docx against the current folder on macOS and Linux.
+    It 'uploads only the files of the given type, with the glob in the same argument as --pattern' {
+        $script:request | Should -Contain '--pattern=*.docx'
     }
 
     It 'puts every blob under the corpus commit' {

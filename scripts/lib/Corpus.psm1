@@ -50,8 +50,11 @@ function Get-SourceUploadRequest {
     Returns the az arguments that upload the files of one type from documents/ to the container sources under <corpus-commit>/, with an Entra token.
     .DESCRIPTION
     The command of design §13.7, with --pattern for one file type: az takes one glob
-    per call. Without --overwrite a second run at the same commit fails with
-    ResourceExistsError; with it the same commit gives the same blobs.
+    per call. The glob goes as one argument, --pattern=*.docx: on macOS and Linux
+    PowerShell expands a separate *.md against the current folder before az sees it
+    (README.md in the repository root), also when it comes from a variable. Without
+    --overwrite a second run at the same commit fails with ResourceExistsError; with
+    it the same commit gives the same blobs.
     .PARAMETER StorageAccount
     The name of the Storage Account, the output storageAccountName of the foundation.
     .PARAMETER Subscription
@@ -77,6 +80,6 @@ function Get-SourceUploadRequest {
         'storage', 'blob', 'upload-batch', '--auth-mode', 'login',
         '--account-name', $StorageAccount, '--subscription', $Subscription,
         '--destination', 'sources', '--destination-path', $CorpusCommit,
-        '--source', $DocumentPath, '--pattern', $Pattern, '--overwrite'
+        '--source', $DocumentPath, "--pattern=$Pattern", '--overwrite'
     )
 }
