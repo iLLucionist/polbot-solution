@@ -3,7 +3,9 @@
 # them as ignored. A deleted property that is not on this list counts as a change.
 # Add a path only after checking that Azure sets it and the template does not.
 # Recorded on 2026-11-27 from the second what-if of foundation.bicep, and for the
-# Container App from the what-if of app.bicep after its first deployment.
+# Container App from the what-if of app.bicep after its first deployment. For the
+# bot and its Teams channel from the what-if before app.bicep took them over: the
+# Teams CLI and az bot msteams create did not send these values (read in their source).
 Microsoft.App/containerApps:
   - properties.configuration.ingress.exposedPort
   - properties.configuration.ingress.traffic
@@ -15,6 +17,13 @@ Microsoft.App/managedEnvironments:
   - properties.peerAuthentication
   - properties.peerTrafficConfiguration
   - properties.publicNetworkAccess
+Microsoft.BotService/botServices:
+  - properties.iconUrl
+  - properties.isAzureBotCreatedInMcsByAbs
+  - properties.schemaTransformationVersion
+Microsoft.BotService/botServices/channels:
+  - properties.properties.acceptedTerms
+  - properties.properties.isTeamsIvrEnabled
 Microsoft.ContainerRegistry/registries:
   - properties.dataEndpointEnabled
   - properties.encryption

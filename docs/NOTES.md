@@ -51,9 +51,12 @@ Na `switch-region.ps1` veranderen de namen; de actuele staan in
 - `pwsh ./scripts/deploy-app.ps1 -Environment sandbox -ImageTag <tag> -WhatIf`, daarna zonder `-WhatIf`.
 - `az deployment group show --name foundation --resource-group rg-polbot-poc-neu-01 --query properties.outputs`
   toont de outputs van de foundation: `registryName` en `keyVaultName`.
-- De what-if van `app.bicep` zonder wijziging eindigt met `no changes that what-if can see`, met twee regels
-  `unknown` (de registry-server en de image: what-if rekent `reference()` niet uit, dus ook een nieuwe tag
-  staat daar) en vijf `ignored` (standaardwaarden van Azure, in `config/whatif-noise.yaml`).
+- De what-if van `app.bicep` zonder wijziging eindigt met `no changes that what-if can see`, met drie regels
+  `unknown` (de registry-server, de image en het endpoint van de bot: what-if rekent `reference()` niet uit,
+  dus ook een nieuwe tag staat daar) en negen `ignored` (standaardwaarden van Azure, in
+  `config/whatif-noise.yaml`: vier van de Container App, drie van de botresource, twee van het Teams-kanaal).
+- `deploy-app.ps1` bouwt bij iedere run een image, ook als de tag al bestaat; met dezelfde tag komt er geen
+  nieuwe revisie. C01 laat het script de build overslaan als de tag er al staat (design §12.4).
 - What-if maskeert alles wat op een secret lijkt: de naam van het secret en `secretRef` staan er als `*******`,
   ook bij `CLIENT_ID` en `TENANT_ID`, waar de template geen `secretRef` zet.
 
@@ -84,6 +87,9 @@ Na `switch-region.ps1` veranderen de namen; de actuele staan in
 
 ## Bot-registratie en secret (C00 eenheid D, eenmalig per omgeving; design §4.1, §12.4)
 Vooraf: `teams login` en `az login` op dezelfde tenant (`teams status`), en de app is één keer uitgerold.
+- `teams status` hoort `Sideloading: enabled` te tonen voor het account waarmee je in Teams zit. Staat er `not allowed for your account`
+  terwijl "Upload custom apps" in het beleid Global aanstaat: wijs je account een eigen setup policy toe waarin het aanstaat
+  (design §12.5, controle 2, stap 5). Zonder dat recht weigert Teams de installatie met "Permissions needed".
 - `pwsh ./scripts/register-bot.ps1 -Environment sandbox -Name PolBot` draait `teams app create --azure` met subscription en
   resourcegroep uit de config en het adres van de Container App uit de uitrol, schrijft `botClientId` en `teamsAppId` in
   `config/environments/sandbox.yaml` en zet de scope van de bot op `personal`. De CLI schrijft `CLIENT_ID`, `CLIENT_SECRET`
@@ -99,6 +105,15 @@ Vooraf: `teams login` en `az login` op dezelfde tenant (`teams status`), en de a
 - Installatielink opnieuw: `teams app get <teamsAppId> --install-link`
 - Terug: `az bot delete --name <botClientId> --resource-group rg-polbot-poc-neu-01`, `az ad app delete --id <botClientId>`,
   de Teams-app verwijderen in de Developer Portal (de CLI kan dat niet), en `botClientId` en `teamsAppId` weer leeg maken.
+
+## De botresource (vanaf C00 eenheid E in `app.bicep`; design §4.1)
+De naam van de resource is `botClientId` uit `config/environments/sandbox.yaml`; `deploy-app.ps1` zet het endpoint.
+- `az bot show --name <botClientId> --resource-group rg-polbot-poc-neu-01 --query "{endpoint:properties.endpoint, type:properties.msaAppType, sku:sku.name, network:properties.publicNetworkAccess}"`
+- Het Teams-kanaal: `az bot msteams show --name <botClientId> --resource-group rg-polbot-poc-neu-01 --query "properties.properties.{enabled:isEnabled, environment:deploymentEnvironment}"`
+  geeft `true` en `CommercialDeployment`.
+- `teams app doctor <teamsAppId>` controleert registratie, Teams-kanaal, endpoint en secret in één keer.
+- Single-tenant (D11): `az ad app show --id <botClientId> --query signInAudience -o tsv` geeft `AzureADMyOrg`.
+- Manifest (D11): `teams app manifest download <teamsAppId>` drukt het manifest af; onder `bots` staat alleen de scope `personal`.
 
 ## Key Vault (vanaf C00 eenheid D)
 - `az keyvault secret show --vault-name kvpolbot<suffix> --name bot-client-secret --query "{id:id, enabled:attributes.enabled}"`

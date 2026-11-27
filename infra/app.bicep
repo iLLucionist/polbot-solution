@@ -1,7 +1,8 @@
 // Application of the sandbox environment, first version (design §12.4, §17 step 0):
-// the Container App, with the bot credentials once botClientId is in the config.
+// the Container App, and once botClientId is in the config the bot credentials and
+// the bot registration with its endpoint.
 // Specific: reads config, finds the foundation by name and composes the generic
-// module. Unit E adds the bot resource.
+// modules.
 
 import { resourceName, compactName } from 'modules/naming.bicep'
 
@@ -39,6 +40,9 @@ var botEnvironmentVariables = [
   { name: 'CLIENT_SECRET', secretRef: botSecretName }
 ]
 
+// The name teams app create gave the bot resource (register-bot.ps1 -Name).
+var botDisplayName = 'PolBot'
+
 // Foundation resources, found by the names the naming functions give.
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' existing = {
   name: compactName('containerRegistry', environment, location, suffix)
@@ -73,6 +77,20 @@ module containerApp 'modules/container-app.bicep' = {
     environmentVariables: hasBot ? botEnvironmentVariables : []
     minReplicas: 1
     maxReplicas: 1
+  }
+}
+
+// The bot registration that teams app create made, taken over under its own name:
+// the client ID, the one exception to naming.yaml (design §4.1). From here on the
+// messaging endpoint follows the address of the Container App.
+module bot 'modules/bot.bicep' = if (hasBot) {
+  name: 'bot'
+  params: {
+    name: config.botClientId
+    displayName: botDisplayName
+    appId: config.botClientId
+    tenantId: config.tenantId
+    endpoint: 'https://${containerApp.outputs.fqdn}/api/messages'
   }
 }
 
