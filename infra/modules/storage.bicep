@@ -64,27 +64,20 @@ resource accountRoles 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
 ]
 
 // The roles on the containers. Bicep has no loop inside a loop, so the roles of all
-// containers become one list first, each with the name of its container.
-var containerRoles = flatten(map(containers, c => map(c.roleAssignments, role => union(role, { container: c.name }))))
-
-resource containerScopes 'Microsoft.Storage/storageAccounts/blobServices/containers@2026-09-01' existing = [
-  for role in containerRoles: {
-    parent: blobService
-    name: role.container
-  }
-]
+// containers become one list first, each with the index of its container. Not an
+// existing reference per role: two roles on one container then declare that
+// container twice, which Azure refuses at deployment ("defined multiple times").
+var containerRoles = flatten(map(range(0, length(containers)), i => map(containers[i].roleAssignments, role => union(role, { containerIndex: i }))))
 
 resource containerRoleAssignments 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
-  for (role, i) in containerRoles: {
-    name: guid(containerScopes[i].id, role.principalId, role.roleDefinitionId)
-    scope: containerScopes[i]
+  for role in containerRoles: {
+    name: guid(blobContainers[role.containerIndex].id, role.principalId, role.roleDefinitionId)
+    scope: blobContainers[role.containerIndex]
     properties: {
       principalId: role.principalId
       principalType: role.principalType
       roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', role.roleDefinitionId)
     }
-    // The existing references above do not wait for the containers they name.
-    dependsOn: [blobContainers]
   }
 ]
 
