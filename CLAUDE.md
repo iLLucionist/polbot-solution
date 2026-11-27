@@ -4,7 +4,9 @@ This repository holds the code of PolBot: the orchestrator, the corpus tool,
 the infrastructure and the deploy scripts. The design and the backlog live in
 the sibling repository `~/Projects/polbot-design` (from here:
 `../polbot-design`). `docs/design` is a local symlink to its `docs/` folder;
-it is not in Git.
+it is not in Git. `docs/NOTES.md` here holds the builder's commands for building,
+deploying and inspecting; update it in the same unit when a script, resource or
+name it mentions changes.
 
 Read `../polbot-design/CLAUDE.md` first. It holds the language rules, where
 the design, the backlog and the notes are, the rule that the design is the

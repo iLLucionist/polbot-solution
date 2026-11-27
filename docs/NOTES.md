@@ -1,0 +1,75 @@
+---
+title: PolBot solution – notities van de bouwer
+doel: Commando's om te bouwen, uit te rollen en te beheren, om op te zoeken
+bijgewerkt: 2026-11-27
+---
+
+# Notities bij de implementatie
+
+Commando's ter referentie, voor de omgeving `sandbox` in North Europe. Ze horen bij
+de implementatie; uitzonderingen op het design en open besluiten staan in
+`polbot-design/docs/NOTES.md`. Werk dit bestand bij als een script, een resource of
+een naam verandert.
+
+Na `switch-region.ps1` veranderen de namen; de actuele staan in
+`config/environments/sandbox.yaml` en in de outputs van de uitrol. Draai alles vanuit
+`~/Projects/polbot-solution`.
+
+## Eenmalig per terminal
+- `az account set --subscription <subscriptionId uit config/environments/sandbox.yaml>`:
+  de commando's hieronder geven geen `--subscription` mee.
+
+## Lokaal: de code (seconden, geen Docker)
+- `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`.
+- `uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`
+  start de app; `curl -s localhost:8000/health/live` geeft `{"status":"ok"}`.
+
+## Container-runtime installeren (eenmalig, Colima)
+- `brew install colima docker docker-buildx`: de Linux-VM met de Docker-engine,
+  het `docker`-commando en de buildx-plugin.
+- Voeg aan `~/.docker/config.json` toe: `"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]`,
+  anders vindt `docker` de buildx-plugin niet (melding van brew).
+- Stond hier eerder Docker Desktop, haal dan `"credsStore": "desktop"` uit dat bestand:
+  zonder Docker Desktop faalt anders elke build met `docker-credential-desktop: executable file not found`.
+- `brew services start colima` start Colima voortaan bij het inloggen; zonder dat start je hem met `colima start`.
+
+## Lokaal: de image (container-runtime nodig, design §14.1)
+- `colima start` start de Linux-VM met de Docker-engine; `colima stop` zet hem uit,
+  `colima status` laat zien of hij draait. Met Docker Desktop: open de app.
+- `docker info` laat zien of de engine bereikbaar is.
+- `docker build -f apps/orchestrator/Dockerfile -t orchestrator:local .`
+- `docker run --rm -p 8000:8000 -e CONTAINER_APP_NAME=local orchestrator:local`,
+  daarna `curl -s localhost:8000/health/live`.
+- `docker run --rm orchestrator:local id -u` geeft `10001`: geen root.
+- Dezelfde architectuur als Azure: `docker build --platform linux/amd64 ...` en `docker run --platform linux/amd64 ...` (emulatie, ongeveer twee keer zo traag).
+- `docker image prune` ruimt oude lokale images op. Een lokale image gaat nooit naar de registry.
+
+## Uitrollen
+- Tag: `git rev-parse --short HEAD`, op een schone werkmap. Geef bij iedere nieuwe
+  build een nieuwe tag mee: met dezelfde tag maakt de Container App geen nieuwe revisie.
+- `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox -WhatIf`, daarna zonder `-WhatIf`.
+- `pwsh ./scripts/deploy-app.ps1 -Environment sandbox -ImageTag <tag> -WhatIf`, daarna zonder `-WhatIf`.
+- `az deployment group show --name foundation --resource-group rg-polbot-poc-neu-01 --query properties.outputs`
+  toont de outputs van de foundation, zoals `registryName`.
+
+## De Container App bekijken
+- Adres: `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query properties.configuration.ingress.fqdn -o tsv`
+- `curl -s -o /dev/null -w '%{http_code}\n' https://<fqdn>/health/live` geeft `200`.
+- Logs live: `az containerapp logs show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --follow --tail 50`
+- Start- en pullfouten: hetzelfde met `--type system`.
+- Replica's: `az containerapp replica list --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 -o table`
+- Revisies: `az containerapp revision list --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 -o table`
+
+## Registry
+- Tags: `az acr repository show-tags --name crpolbotpocneu01<suffix> --repository orchestrator --orderby time_desc -o table`
+- Builds: `az acr task list-runs --registry crpolbotpocneu01<suffix> --top 5 -o table`
+- Log van een build: `az acr task logs --registry crpolbotpocneu01<suffix> --run-id <run-id>`
+- Een image weg: `az acr repository delete --name crpolbotpocneu01<suffix> --image orchestrator:<tag> --yes`
+
+## Key Vault (vanaf C00 eenheid D)
+- `az keyvault secret show --vault-name kvpolbot<suffix> --name bot-client-secret --query "{id:id, enabled:attributes.enabled}"`
+  Nooit zonder `--query`: dan drukt het commando de waarde af.
+
+## Opruimen en terugdraaien
+- De app weg: `az containerapp delete --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --yes`.
+  De image in de registry en de foundation blijven staan; `deploy-app.ps1` zet de app terug.
