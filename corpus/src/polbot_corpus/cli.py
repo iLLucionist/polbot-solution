@@ -84,10 +84,20 @@ def run_index(corpus_file: Path, environment: str, settings: CorpusSettings) -> 
     return index_corpus(chunks, definition, embed, index_client, search_client)
 
 
+def configure_logging() -> None:
+    """Log the messages of this tool at INFO, one line each, and those of the SDKs from WARNING.
+
+    The Azure SDK and httpx log every request with its headers at INFO; the tool logs
+    counts and IDs only.
+    """
+    logging.basicConfig(format="%(message)s")
+    logger.setLevel(logging.INFO)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one command and return its exit code."""
     arguments = parse_arguments(argv)
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    configure_logging()
     try:
         settings = load_settings(arguments.config)
     except FileNotFoundError:
