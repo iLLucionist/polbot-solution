@@ -60,6 +60,17 @@ Na `switch-region.ps1` veranderen de namen; de actuele staan in
 - Replica's: `az containerapp replica list --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 -o table`
 - Revisies: `az containerapp revision list --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 -o table`
 
+## In de container kijken
+- Portal: Container App `ca-polbot-api-poc-neu-01` → Monitoring → Console → kies de
+  container en `/bin/bash` (of `/bin/sh`).
+- Zelfde vanaf de terminal: `az containerapp exec --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --command bash`
+- Daarin bijvoorbeeld `ls -la /app`, `ls /app/.venv/lib/python3.13/site-packages/polbot`, `id`, `env | sort`.
+  De shell draait als uid 10001: kijken mag, in `/app` schrijven niet. `env` toont vanaf
+  eenheid D ook `CLIENT_SECRET`: niet delen of in een screenshot laten zien.
+- Lokaal dezelfde inhoud: `docker run --rm -it orchestrator:local bash`.
+- Lagen van de image: `docker image history orchestrator:local`; in de portal: registry → Repositories → `orchestrator` → tag
+  (manifest en lagen, geen losse bestanden).
+
 ## Registry
 - Tags: `az acr repository show-tags --name crpolbotpocneu01<suffix> --repository orchestrator --orderby time_desc -o table`
 - Builds: `az acr task list-runs --registry crpolbotpocneu01<suffix> --top 5 -o table`
