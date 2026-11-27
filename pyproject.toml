@@ -1,0 +1,43 @@
+# uv workspace of PolBot (design §8). The root is no package of its own: it holds
+# the members, the lock file and the settings of the checks.
+
+[tool.uv.workspace]
+members = ["apps/orchestrator"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["apps/orchestrator/src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+[tool.pyright]
+include = ["apps", "tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.13"
+extraPaths = ["apps/orchestrator/src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib -m 'not integration'"
+markers = ["integration: runs against the real sandbox; not run by default"]
+# Warnings the Teams SDK raises about its own preview and deprecated internals.
+filterwarnings = [
+    "ignore::DeprecationWarning:microsoft_teams.*",
+    "ignore:HtmlWidgetSecurityPolicy is in preview",
+]

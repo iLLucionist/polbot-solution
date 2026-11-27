@@ -13,6 +13,9 @@ var location = config.primaryRegion
 // Six characters: the full thirteen do not fit in a Key Vault name (design §12.2).
 var suffix = take(uniqueString(resourceGroup().id), 6)
 
+// Computed once: the registry module and the output both use it.
+var registryName = compactName('containerRegistry', environment, location, suffix)
+
 // Log retention of the workspace; C01 moves it to config as appLogRetentionDays.
 var logRetentionDays = 30
 
@@ -29,7 +32,7 @@ module identity 'modules/identity.bicep' = {
 module registry 'modules/registry.bicep' = {
   name: 'registry'
   params: {
-    name: compactName('containerRegistry', environment, location, suffix)
+    name: registryName
     location: location
     roleAssignments: [
       {
@@ -84,3 +87,8 @@ module keyVault 'modules/key-vault.bicep' = {
     ]
   }
 }
+
+// The registry name for deploy-app.ps1, which builds the image there: scripts
+// take names from deployment outputs and build none themselves (design §12.2).
+@description('Name of the container registry.')
+output registryName string = registryName

@@ -86,6 +86,44 @@ Describe 'Get-EnvironmentConfig' {
     }
 }
 
+Describe 'Get-DeploymentOutput' {
+    BeforeAll {
+        $script:config = [ordered]@{
+            resourceGroup  = 'rg-polbot-poc-neu-01'
+            subscriptionId = '00000000-0000-0000-0000-000000000001'
+        }
+    }
+
+    AfterEach {
+        $global:LASTEXITCODE = 0
+    }
+
+    It 'returns the value of the named output' {
+        Mock az { $global:LASTEXITCODE = 0; '{"registryName": {"type": "String", "value": "crpolbotpocneu01abc123"}}' } -ModuleName PolBot
+
+        $value = Get-DeploymentOutput -Config $config -Deployment 'foundation' -Name 'registryName'
+
+        $value | Should -Be 'crpolbotpocneu01abc123'
+        Should -Invoke az -ModuleName PolBot -Times 1 -ParameterFilter { $args -contains 'foundation' -and $args -contains 'rg-polbot-poc-neu-01' }
+    }
+
+    It 'tells to deploy again when the output is missing' {
+        Mock az { $global:LASTEXITCODE = 0; '{"other": {"type": "String", "value": "x"}}' } -ModuleName PolBot
+
+        $call = { Get-DeploymentOutput -Config $config -Deployment 'foundation' -Name 'registryName' }
+
+        $call | Should -Throw -ExpectedMessage 'Deployment foundation has no output registryName; deploy it again first.'
+    }
+
+    It 'tells to deploy again when the deployment has no outputs' {
+        Mock az { $global:LASTEXITCODE = 0 } -ModuleName PolBot
+
+        $call = { Get-DeploymentOutput -Config $config -Deployment 'foundation' -Name 'registryName' }
+
+        $call | Should -Throw -ExpectedMessage '*has no output registryName*'
+    }
+}
+
 Describe 'Get-ResourceType' {
     It 'gives namespace and type of a top-level resource' {
         $type = Get-ResourceType -Name 'Microsoft.KeyVault/vaults/kv-x'

@@ -1,0 +1,12 @@
+# What az acr build leaves out of the uploaded build context. It reads this
+# file, not .gitignore. No trailing slashes: az acr build (2.84.0) strips them
+# only from rules that start with "!", so "docs/" would match nothing.
+.env*
+**/.env*
+.local
+.venv
+infra/.generated
+docs
+tests
+build
+**/__pycache__

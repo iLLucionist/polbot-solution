@@ -1,7 +1,8 @@
 ﻿#Requires -Modules powershell-yaml
 
 # Base for the deploy scripts (design §12.4). First version from C00: read the
-# environment configuration and call az. C01 adds retry, outputs and validation (N-06).
+# environment configuration, call az and read a deployment output. C01 adds retry,
+# writing outputs and validation (N-06).
 
 function Get-AzCommandName {
     <#
@@ -82,6 +83,38 @@ function Initialize-ResourceGroup {
     # Create it in the primary region.
     $null = Invoke-Az -Arguments (@('group', 'create') + $group + @('--location', $Config['primaryRegion']))
     return $true
+}
+
+function Get-DeploymentOutput {
+    <#
+    .SYNOPSIS
+    Returns one output of an earlier deployment in the resource group of an environment.
+    .PARAMETER Config
+    The environment configuration: resourceGroup and subscriptionId.
+    .PARAMETER Deployment
+    The name of the deployment, such as foundation.
+    .PARAMETER Name
+    The name of the output, such as registryName.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $Config,
+        [Parameter(Mandatory)] [string] $Deployment,
+        [Parameter(Mandatory)] [string] $Name
+    )
+
+    # Read the outputs of the deployment as Azure keeps them.
+    $outputs = Invoke-Az -Arguments @(
+        'deployment', 'group', 'show', '--name', $Deployment,
+        '--resource-group', $Config['resourceGroup'], '--subscription', $Config['subscriptionId'],
+        '--query', 'properties.outputs'
+    )
+
+    # A missing output means the deployment ran from an older template.
+    if (-not $outputs -or -not $outputs.PSObject.Properties[$Name]) {
+        throw "Deployment $Deployment has no output $Name; deploy it again first."
+    }
+    return $outputs.$Name.value
 }
 
 function Get-ResourceType {
