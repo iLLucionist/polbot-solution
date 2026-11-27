@@ -1,6 +1,4 @@
-﻿#Requires -Modules powershell-yaml
-
-<#
+﻿<#
 .SYNOPSIS
 Moves an environment to another primary region (N-07).
 .DESCRIPTION
@@ -29,10 +27,17 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+# Load the base with -WhatIf off: powershell-yaml creates aliases as it loads, which
+# -WhatIf would only announce. No #Requires -Modules: with it, pwsh -File (7.7) ends
+# with exit code 0 even after exit 1.
+$whatIf = $WhatIfPreference
+$WhatIfPreference = $false
 Import-Module "$PSScriptRoot/lib/PolBot.psd1" -Force
+$WhatIfPreference = $whatIf
+trap { Write-ScriptError -Script $PSCommandPath -ErrorRecord $_; exit 1 }
 
 # Work out the new regions and group name from the current file and the naming rules.
-$naming = Get-Content "$PSScriptRoot/../config/naming.yaml" -Raw | ConvertFrom-Yaml
+$naming = Get-NamingConfig
 $current = Get-EnvironmentConfig -Environment $Environment
 $values = Get-RegionConfig -Naming $naming -Environment $Environment -Current $current -PrimaryRegion $PrimaryRegion -AiRegion $AiRegion -SearchRegion $SearchRegion
 $oldGroup = $current['resourceGroup']
@@ -61,10 +66,13 @@ $config = Get-EnvironmentConfig -Environment $Environment
 if (-not $PSCmdlet.ShouldProcess($newGroup, "Create resource group in $PrimaryRegion if missing")) { return }
 $null = Initialize-ResourceGroup -Config $config
 
-# Show what the foundation would create, then deploy it.
+# Show what the foundation would create, then deploy it. The step prints its own error
+# line and exits with 1 on a failure, which sets $? to false here.
 & "$PSScriptRoot/deploy-foundation.ps1" -Environment $Environment -WhatIf
+if (-not $?) { exit 1 }
 if (-not $PSCmdlet.ShouldProcess($newGroup, 'Deploy the foundation shown above')) { return }
 & "$PSScriptRoot/deploy-foundation.ps1" -Environment $Environment -Confirm:$false
+if (-not $?) { exit 1 }
 
 # Delete the old group last; there is nothing to delete when the name did not change.
 if ($oldGroup -eq $newGroup -or -not (Invoke-Az -Arguments (@('group', 'exists') + $old))) { return }

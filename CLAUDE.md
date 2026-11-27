@@ -162,6 +162,9 @@ General:
 - PowerShell 7, runs on macOS and Windows. No bash scripts.
 - Every script: `[CmdletBinding()]`, typed `param`, `Set-StrictMode -Version Latest`,
   `$ErrorActionPreference = 'Stop'`. Approved Verb-Noun names for functions.
+- No `#Requires -Modules` in a script: under `pwsh -File` (7.7) such a script
+  ends with exit code 0 even after `exit 1`. The manifest requires the modules;
+  a script loads it with `$WhatIfPreference` off, as the scripts do now.
 - A script is thin and does one thing: read parameters, call functions from
   the base. It imports `scripts/lib/PolBot.psd1` and nothing else. `deploy.ps1`
   only runs the other scripts in order.

@@ -1,5 +1,5 @@
 # Naming rules (design §12.2). Read by infra/modules/naming.bicep, infra/app.bicep
-# and scripts/init-environment.ps1.
+# and the script base (scripts/lib/Config.psm1), which checks it.
 workload: polbot
 separator: "-"
 instance: "01"
@@ -31,5 +31,11 @@ regions:
   westeurope: weu
   northeurope: neu
   swedencentral: swc
+# The regions init-environment.ps1 proposes for a new environment; each is a key of
+# regions. Bicep does not read them: the chosen regions in the environment file count.
+regionProposals:
+  primaryRegion: northeurope
+  aiRegion: swedencentral
+  searchRegion: swedencentral
 secretNames:
   botClientSecret: bot-client-secret

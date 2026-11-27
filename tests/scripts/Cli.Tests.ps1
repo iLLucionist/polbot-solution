@@ -45,7 +45,64 @@ Describe 'Invoke-Az' {
 
         $call = { Invoke-Az -Arguments 'keyvault', 'secret', 'set', '--value', 'not-a-real-secret' }
 
-        $call | Should -Throw -ExpectedMessage 'az keyvault secret set failed with exit code 3.'
+        $call | Should -Throw -ExpectedMessage 'az keyvault secret set failed with exit code 3 after 1 attempt(s).'
+    }
+
+    It 'tries again after a failure and returns the output of the attempt that works' {
+        $script:calls = 0
+        Mock az { $script:calls++; $global:LASTEXITCODE = ($script:calls -lt 3) ? 1 : 0; '{"id": "made-up-id"}' } -ModuleName Cli
+        Mock Start-Sleep {} -ModuleName Cli
+
+        $result = Invoke-Az -Arguments 'keyvault', 'secret', 'list' -Attempts 5 -DelaySeconds 60
+
+        $result.id | Should -Be 'made-up-id'
+        Should -Invoke az -ModuleName Cli -Times 3 -Exactly
+        Should -Invoke Start-Sleep -ModuleName Cli -Times 2 -Exactly -ParameterFilter { $Seconds -eq 60 }
+    }
+
+    It 'stops after the last attempt, without waiting after it, and names the number of attempts' {
+        Mock az { $global:LASTEXITCODE = 1 } -ModuleName Cli
+        Mock Start-Sleep {} -ModuleName Cli
+
+        $call = { Invoke-Az -Arguments 'deployment', 'group', 'create' -Attempts 2 -DelaySeconds 60 }
+
+        $call | Should -Throw -ExpectedMessage 'az deployment group create failed with exit code 1 after 2 attempt(s).'
+        Should -Invoke az -ModuleName Cli -Times 2 -Exactly
+        Should -Invoke Start-Sleep -ModuleName Cli -Times 1 -Exactly
+    }
+
+    It 'tries once and does not wait by default' {
+        Mock az { $global:LASTEXITCODE = 1 } -ModuleName Cli
+        Mock Start-Sleep {} -ModuleName Cli
+
+        $call = { Invoke-Az -Arguments 'group', 'show' }
+
+        $call | Should -Throw
+        Should -Invoke az -ModuleName Cli -Times 1 -Exactly
+        Should -Invoke Start-Sleep -ModuleName Cli -Times 0 -Exactly
+    }
+}
+
+Describe 'Invoke-Git' {
+    AfterEach {
+        $global:LASTEXITCODE = 0
+    }
+
+    It 'runs git in the given tree and returns its output lines' {
+        Mock git { $global:LASTEXITCODE = 0; ' M a.txt'; '?? b.txt' } -ModuleName Cli
+
+        $lines = @(Invoke-Git -Path '/repo' -Arguments 'status', '--porcelain')
+
+        $lines | Should -Be @(' M a.txt', '?? b.txt')
+        Should -Invoke git -ModuleName Cli -ParameterFilter { ($args[0..2] -join ' ') -eq '-C /repo status' }
+    }
+
+    It 'names the failed command without its options' {
+        Mock git { $global:LASTEXITCODE = 128 } -ModuleName Cli
+
+        $call = { Invoke-Git -Path '/not-a-repo' -Arguments 'rev-parse', 'HEAD' }
+
+        $call | Should -Throw -ExpectedMessage 'git rev-parse HEAD failed with exit code 128.'
     }
 }
 

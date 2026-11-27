@@ -1,6 +1,4 @@
-﻿#Requires -Modules powershell-yaml
-
-<#
+﻿<#
 .SYNOPSIS
 Registers the bot of one environment and limits it to 1:1 chats (design §4.1, §17 step 0).
 .DESCRIPTION
@@ -28,7 +26,14 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+# Load the base with -WhatIf off: powershell-yaml creates aliases as it loads, which
+# -WhatIf would only announce. No #Requires -Modules: with it, pwsh -File (7.7) ends
+# with exit code 0 even after exit 1.
+$whatIf = $WhatIfPreference
+$WhatIfPreference = $false
 Import-Module "$PSScriptRoot/lib/PolBot.psd1" -Force
+$WhatIfPreference = $whatIf
+trap { Write-ScriptError -Script $PSCommandPath -ErrorRecord $_; exit 1 }
 
 # Read the environment: it says whether the bot exists, and gets the new IDs below.
 $root = (Resolve-Path "$PSScriptRoot/..").Path

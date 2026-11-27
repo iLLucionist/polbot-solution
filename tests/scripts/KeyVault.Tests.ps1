@@ -69,6 +69,19 @@ Describe 'Copy-VaultSecret' {
 
         $call = { Copy-VaultSecret @copy }
 
-        $call | Should -Throw -ExpectedMessage 'az keyvault secret set failed with exit code 1.'
+        $call | Should -Throw -ExpectedMessage 'az keyvault secret set failed with exit code 1 after 1 attempt(s).'
+    }
+
+    It 'tries the first call on the target vault as often as asked' {
+        $script:targetValue = ''
+        $script:listCalls = 0
+        $failFirstList = { if ($args[2] -eq 'list' -and ++$script:listCalls -eq 1) { $global:LASTEXITCODE = 1; return }; & $fakeVaults @args }
+        Mock az $failFirstList -ModuleName Cli
+        Mock Start-Sleep {} -ModuleName Cli
+
+        $result = Copy-VaultSecret @copy -Attempts 5 -DelaySeconds 60
+
+        $result | Should -Be 'https://kv-new.vault.azure.net/secrets/bot-client-secret/1'
+        Should -Invoke az -ModuleName Cli -Times 2 -Exactly -ParameterFilter { $args[2] -eq 'list' }
     }
 }

@@ -70,14 +70,63 @@ function Get-RegionConfig {
     }
 }
 
+function Get-EnvironmentStartValue {
+    <#
+    .SYNOPSIS
+    Returns the start values of a new environment for what Bicep and the app read, which init-environment.ps1 writes without asking.
+    .DESCRIPTION
+    The values of design §12.4: Search Basic (§18.1), one replica (§6, keuze 10),
+    the allowlist holding the builder only (§7.3). The builder changes them in the
+    file afterwards; a filled value stays.
+    .PARAMETER BuilderObjectId
+    The object ID of the signed-in builder.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param(
+        [Parameter(Mandatory)] [string] $BuilderObjectId
+    )
+
+    return [ordered]@{
+        allowedUserObjectIds = @($BuilderObjectId)
+        searchSku            = 'basic'
+        searchIndexName      = 'polbot-corpus'
+        minReplicas          = 1
+        maxReplicas          = 1
+        cpu                  = '0.25'
+        memory               = '0.5Gi'
+        appLogRetentionDays  = 30
+    }
+}
+
+function Test-EmptyValue {
+    <#
+    .SYNOPSIS
+    Returns whether a value in an environment file is empty: missing, null or an empty string.
+    .DESCRIPTION
+    0, false and an empty list are values: an empty allowlist lets everyone in the
+    tenant in (design §7.3).
+    .PARAMETER Value
+    The value to look at.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [AllowNull()] [object] $Value
+    )
+
+    return $null -eq $Value -or ($Value -is [string] -and $Value -eq '')
+}
+
 function ConvertTo-EnvironmentYaml {
     <#
     .SYNOPSIS
     Returns the YAML content of an environment file: the current values, completed with the new ones.
     .DESCRIPTION
-    A new value fills a key that is missing or empty. With -Force it also replaces a
-    filled key, but an empty new value never erases one: botClientId and teamsAppId
-    keep what unit D wrote. Keys that only the current file has stay as they are.
+    A new value fills a key that is missing, null or an empty string; 0, false and
+    an empty list stay. With -Force it also replaces a filled key, but an empty new
+    value never erases one: botClientId and teamsAppId keep what unit D wrote. Keys
+    that only the current file has stay as they are.
     .PARAMETER Current
     The content of the existing environment file; empty for a new file.
     .PARAMETER Values
@@ -99,7 +148,7 @@ function ConvertTo-EnvironmentYaml {
 
     # Fill what is open; with -Force, replace with every value that is not empty.
     foreach ($key in $Values.Keys) {
-        if (-not $config[$key] -or ($Force -and $Values[$key])) { $config[$key] = $Values[$key] }
+        if ((Test-EmptyValue -Value $config[$key]) -or ($Force -and $Values[$key])) { $config[$key] = $Values[$key] }
     }
 
     return ConvertTo-Yaml $config

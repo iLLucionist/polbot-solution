@@ -161,6 +161,45 @@ Describe 'ConvertTo-EnvironmentYaml' {
 
         $second | Should -BeExactly $first
     }
+
+    It 'keeps 0 and an empty list without -Force' {
+        $current = [ordered]@{ minReplicas = 0; allowedUserObjectIds = @() }
+        $new = [ordered]@{ minReplicas = 1; allowedUserObjectIds = @('00000000-0000-0000-0000-000000000003') }
+
+        $config = ConvertTo-EnvironmentYaml -Current $current -Values $new | ConvertFrom-Yaml -Ordered
+
+        $config.minReplicas | Should -Be 0
+        @($config.allowedUserObjectIds).Count | Should -Be 0
+    }
+}
+
+Describe 'Get-EnvironmentStartValue' {
+    It 'puts only the builder in the allowlist' {
+        $start = Get-EnvironmentStartValue -BuilderObjectId '00000000-0000-0000-0000-000000000003'
+
+        @($start.allowedUserObjectIds) | Should -Be @('00000000-0000-0000-0000-000000000003')
+    }
+
+    It 'makes a new environment file that passes the check of the environment configuration' {
+        $new = [ordered]@{
+            tenantId        = '00000000-0000-0000-0000-000000000001'
+            subscriptionId  = '00000000-0000-0000-0000-000000000002'
+            resourceGroup   = 'rg-polbot-poc-neu-01'
+            builderObjectId = '00000000-0000-0000-0000-000000000003'
+            primaryRegion   = 'northeurope'
+            aiRegion        = 'swedencentral'
+            searchRegion    = 'swedencentral'
+            botClientId     = ''
+            teamsAppId      = ''
+        }
+        $start = Get-EnvironmentStartValue -BuilderObjectId $new.builderObjectId
+        foreach ($key in $start.Keys) { $new[$key] = $start[$key] }
+
+        $config = ConvertTo-EnvironmentYaml -Current @{} -Values $new | ConvertFrom-Yaml -Ordered
+        $problems = @(Get-EnvironmentConfigError -Config $config -Naming (Get-ConfigFile -Path 'naming.yaml') -Environment 'sandbox')
+
+        $problems | Should -BeNullOrEmpty
+    }
 }
 
 Describe 'Read-Choice' {

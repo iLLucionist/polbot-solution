@@ -33,9 +33,13 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 - PowerShell: `pwsh -c 'Invoke-ScriptAnalyzer -Path scripts -Recurse -Settings ./PSScriptAnalyzerSettings.psd1'`, en
   hetzelfde met `-Path tests/scripts` (`-Path` neemt één pad); geen uitvoer is schoon.
   Tests: `pwsh -c 'Invoke-Pester -Path tests/scripts'`; één bestand: `-Path tests/scripts/WhatIf.Tests.ps1`.
-- De basis van de scripts is `scripts/lib/PolBot.psd1`, met daarachter één module per onderwerp (`Cli`, `WhatIf`,
-  `KeyVault`, `DotEnv`, `Config`, `EnvironmentFile`, `Deployment`, `TeamsApp`; sinds C01 eenheid A3). Welke functies
-  er zijn: `pwsh -c 'Import-Module ./scripts/lib/PolBot.psd1; Get-Command -Module PolBot'`.
+- De basis van de scripts is `scripts/lib/PolBot.psd1`, met daarachter één module per onderwerp (sinds C01 eenheid A3):
+  generiek `Cli`, `ScriptError`, `WhatIf`, `KeyVault`, `DotEnv`, `Git`, `ContainerImage`; specifiek `Config`,
+  `EnvironmentFile`, `Deployment`, `LocalOutput`, `Assignments`, `TeamsApp`. Welke functies er zijn:
+  `pwsh -c 'Import-Module ./scripts/lib/PolBot.psd1; Get-Command -Module PolBot'`. Een nieuwe functie hoort ook in
+  `FunctionsToExport` van het manifest.
+- Valkuil: een script met `#Requires -Modules ...` eindigt onder `pwsh -File` (7.7) met exitcode 0, ook na `exit 1`.
+  De scripts hebben die regel daarom niet; het manifest eist `powershell-yaml`.
 - `uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`
   start de app; `curl -s localhost:8000/health/live` geeft `{"status":"ok"}`.
 
@@ -60,10 +64,22 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 - `docker image prune` ruimt oude lokale images op. Een lokale image gaat nooit naar de registry.
 
 ## Uitrollen
-- Tag: `git rev-parse --short HEAD`, op een schone werkmap. Geef bij iedere nieuwe
-  build een nieuwe tag mee: met dezelfde tag maakt de Container App geen nieuwe revisie.
-- `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox -WhatIf`, daarna zonder `-WhatIf`.
-- `pwsh ./scripts/deploy-app.ps1 -Environment sandbox -ImageTag <tag> -WhatIf`, daarna zonder `-WhatIf`.
+- Alles in één keer: `pwsh ./scripts/deploy.ps1 -Environment sandbox`, eerst met `-WhatIf`. Het draait
+  `deploy-foundation.ps1` en `deploy-app.ps1` na elkaar en stopt bij de eerste stap die faalt (exitcode 1).
+- Een losse stap: `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox` of `pwsh ./scripts/deploy-app.ps1 -Environment sandbox`,
+  ook met `-WhatIf`. Welke stap bij welke wijziging: design §12.4, "Welke stap wanneer".
+- De tag van de image kiest `deploy-app.ps1` zelf: de korte commit-hash, en bij een werkmap met wijzigingen of nieuwe bestanden
+  de hash met een tijdstempel in UTC (`30f6a8e-20261127205741`). Staat de tag al in de registry, dan bouwt het niets
+  ("nothing to build"). Commit dus vóór een uitrol: een vuile werkmap bouwt altijd een nieuwe image.
+- `-ImageTag <tag>` rolt een image uit die al in de registry staat, zonder build; ontbreekt de tag, dan stopt het script meteen.
+- Faalt de uitrol van `app.bicep`, dan probeert het script het na een minuut één keer opnieuw (een pull- of Key Vault-rol die nog
+  doorwerkt). Ook bij een fout in de template: dan faalt de tweede poging ook.
+- Een fout eindigt altijd met één regel `<script>.ps1: <melding>` en exitcode 1.
+- Na een uitrol staan de outputs en de waarden voor de lokale app in `.local/outputs.sandbox.json` (niet in Git): de secties
+  `environment`, `foundation` en `app`. Bekijken: `cat .local/outputs.sandbox.json`.
+- `deploy-foundation.ps1` controleert eerst `config/rbac/assignments.csv` (iedere rol moet in de tabel van
+  `infra/modules/rbac.bicep` staan) en schrijft `infra/.generated/assignments.json`, ook met `-WhatIf`. Alleen dat bestand:
+  `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox -GenerateOnly`. Vanaf C02 nodig voor `az bicep build` van `foundation.bicep`.
 - Beide scripts rollen uit via het parameterbestand van de omgeving (`infra/environments/sandbox.{foundation,app}.bicepparam`,
   sinds C01 eenheid A); dat kiest de omgeving, en dat van `app.bicep` leest de tag uit `IMAGE_TAG`, die `deploy-app.ps1` zet.
 - Tag van de draaiende image: `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query "properties.template.containers[0].image" -o tsv`.
@@ -73,8 +89,6 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   `unknown` (de registry-server, de image en het endpoint van de bot: what-if rekent `reference()` niet uit,
   dus ook een nieuwe tag staat daar) en negen `ignored` (standaardwaarden van Azure, in
   `config/whatif-noise.yaml`: vier van de Container App, drie van de botresource, twee van het Teams-kanaal).
-- `deploy-app.ps1` bouwt bij iedere run een image, ook als de tag al bestaat; met dezelfde tag komt er geen
-  nieuwe revisie. C01 laat het script de build overslaan als de tag er al staat (design §12.4).
 - What-if maskeert alles wat op een secret lijkt: de naam van het secret en `secretRef` staan er als `*******`,
   ook bij `CLIENT_ID` en `TENANT_ID`, waar de template geen `secretRef` zet.
 
@@ -159,12 +173,11 @@ secret zelf verandert niet: het gaat van vault naar vault, en een nieuw client s
   `az deployment group show --name foundation --resource-group rg-polbot-poc-neu-01 --query properties.outputs.keyVaultName.value -o tsv`
 - `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox`: de nieuwe vault komt erbij, met beide rollen. De oude blijft staan.
 - `pwsh ./scripts/set-bot-secret.ps1 -Environment sandbox -FromVault <oude vault>` kopieert het secret en drukt alleen het ID af.
-  Het leest geen `.env` en verwijdert niets. Een weigering direct na de uitrol is de rol die nog doorwerkt: wacht een paar
-  minuten en draai het opnieuw. Een tweede run met dezelfde waarde maakt geen nieuwe versie.
-- `pwsh ./scripts/deploy-app.ps1 -Environment sandbox -ImageTag $(git rev-parse --short HEAD)`: een nieuwe revisie, die het
-  secret uit de nieuwe vault leest. Niet de tag van de draaiende image: het script bouwt bij iedere run en zou onder die
-  oude tag een andere image zetten. Faalt de uitrol op de verwijzing naar Key Vault, dan werkt de rol van de identiteit nog
-  door: wacht en draai hetzelfde opnieuw; de oude revisie blijft intussen draaien.
+  Het leest geen `.env` en verwijdert niets. Weigert de nieuwe vault de eerste aanroep (de rol werkt nog door), dan probeert het
+  script het tot vijf keer, een minuut na elkaar. Een tweede run met dezelfde waarde maakt geen nieuwe versie.
+- `pwsh ./scripts/deploy-app.ps1 -Environment sandbox` op een gecommitte werkmap: de Container App verwijst naar de nieuwe vault
+  en krijgt een nieuwe revisie, die het secret daar leest. Faalt de uitrol op de verwijzing naar Key Vault, dan probeert het
+  script het na een minuut één keer opnieuw; faalt ook dat, wacht dan en draai hetzelfde opnieuw. De oude revisie blijft intussen draaien.
 - Controleren dat de bot op de nieuwe revisie antwoordt. Pas daarna de oude vault weg:
   `az keyvault delete --name <oude vault> --resource-group rg-polbot-poc-neu-01` en `az keyvault purge --name <oude vault>`.
   Tussen die twee haalt `az keyvault recover --name <oude vault>` hem nog terug; de purge is definitief.

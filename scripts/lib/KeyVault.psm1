@@ -20,6 +20,11 @@ function Copy-VaultSecret {
     The name of the vault that receives it.
     .PARAMETER Name
     The name of the secret, the same in both vaults.
+    .PARAMETER Attempts
+    How often to try the first call on the target vault: more than one right after
+    the caller's role on it was granted, which can take minutes to work (design §12.4).
+    .PARAMETER DelaySeconds
+    How long to wait between two of those attempts.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -27,7 +32,9 @@ function Copy-VaultSecret {
         [Parameter(Mandatory)] [string] $Subscription,
         [Parameter(Mandatory)] [string] $SourceVault,
         [Parameter(Mandatory)] [string] $TargetVault,
-        [Parameter(Mandatory)] [string] $Name
+        [Parameter(Mandatory)] [string] $Name,
+        [ValidateRange(1, 10)] [int] $Attempts = 1,
+        [ValidateRange(0, 600)] [int] $DelaySeconds = 30
     )
 
     # Read the value from the source.
@@ -36,7 +43,7 @@ function Copy-VaultSecret {
 
     # Leave the target alone when it already holds this value. List first: show fails on a secret that is not there.
     $target = '--vault-name', $TargetVault, '--subscription', $Subscription
-    $found = Invoke-Az -Arguments (@('keyvault', 'secret', 'list') + $target + @('--query', "[?name=='$Name'].id"))
+    $found = Invoke-Az -Arguments (@('keyvault', 'secret', 'list') + $target + @('--query', "[?name=='$Name'].id")) -Attempts $Attempts -DelaySeconds $DelaySeconds
     if ($found) {
         $current = Invoke-Az -Arguments (@('keyvault', 'secret', 'show', '--vault-name', $TargetVault) + $byName + @('--query', '{id:id, value:value}'))
         if ($current.value -ceq $value) { return $current.id }
