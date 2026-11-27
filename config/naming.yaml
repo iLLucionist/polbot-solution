@@ -3,19 +3,24 @@
 workload: polbot
 separator: "-"
 instance: "01"
+
+# The form of a name per resource type. separated: the parts are joined with the
+# separator, or written as one word where Azure allows letters and digits only.
+# uniqueSuffix: six characters computed from the resource group follow the name.
+# A changed form is another name, and so a new resource next to the old one:
+# choose it before the type is first deployed.
 resourceTypes:
-  resourceGroup: rg
-  containerApp: ca
-  containerAppsJob: caj
-  containerAppsEnvironment: cae
-  containerRegistry: cr
-  storageAccount: st
-  searchService: srch
-  foundry: aif
-  botService: bot
-  logAnalytics: log
-  keyVault: kv
-  managedIdentity: id
+  resourceGroup:            { abbreviation: rg,   separated: true,  uniqueSuffix: false }
+  containerApp:             { abbreviation: ca,   separated: true,  uniqueSuffix: false }
+  containerAppsJob:         { abbreviation: caj,  separated: true,  uniqueSuffix: false }
+  containerAppsEnvironment: { abbreviation: cae,  separated: true,  uniqueSuffix: false }
+  containerRegistry:        { abbreviation: cr,   separated: false, uniqueSuffix: true }
+  storageAccount:           { abbreviation: st,   separated: false, uniqueSuffix: false }
+  searchService:            { abbreviation: srch, separated: true,  uniqueSuffix: false }
+  foundry:                  { abbreviation: aif,  separated: true,  uniqueSuffix: false }
+  logAnalytics:             { abbreviation: log,  separated: true,  uniqueSuffix: false }
+  keyVault:                 { abbreviation: kv,   separated: true,  uniqueSuffix: false }
+  managedIdentity:          { abbreviation: id,   separated: true,  uniqueSuffix: false }
 environments:
   sandbox: poc
   development: dev

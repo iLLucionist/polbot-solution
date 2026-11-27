@@ -147,6 +147,74 @@ Describe 'Get-DeploymentOutput' {
     }
 }
 
+Describe 'Copy-VaultSecret' {
+    BeforeAll {
+        # az as two vaults: the source holds a made-up value, the target what the test puts in $targetValue.
+        $script:fakeVaults = {
+            $global:LASTEXITCODE = 0
+            $vault = $args[[array]::IndexOf($args, '--vault-name') + 1]
+            $id = '"https://kv-new.vault.azure.net/secrets/bot-client-secret/1"'
+            if ($args[2] -eq 'list') { return $script:targetValue ? "[$id]" : '[]' }
+            if ($args[2] -eq 'set') { return $id }
+            if ($vault -eq 'kv-old') { return '"made-up-value"' }
+            return "{""id"": $id, ""value"": ""$($script:targetValue)""}"
+        }
+        $script:copy = @{ Subscription = '00000000-0000-0000-0000-000000000001'; SourceVault = 'kv-old'; TargetVault = 'kv-new'; Name = 'bot-client-secret' }
+    }
+
+    AfterEach {
+        $global:LASTEXITCODE = 0
+    }
+
+    It 'stores the value of the source in an empty target and returns only the ID' {
+        $script:targetValue = ''
+        Mock az $fakeVaults -ModuleName PolBot
+
+        $result = Copy-VaultSecret @copy
+
+        $result | Should -Be 'https://kv-new.vault.azure.net/secrets/bot-client-secret/1'
+        Should -Invoke az -ModuleName PolBot -Times 1 -ParameterFilter {
+            $args[2] -eq 'set' -and $args -contains 'kv-new' -and $args -contains '--value=made-up-value'
+        }
+    }
+
+    It 'stores nothing when the target already holds the same value' {
+        $script:targetValue = 'made-up-value'
+        Mock az $fakeVaults -ModuleName PolBot
+
+        $result = Copy-VaultSecret @copy
+
+        $result | Should -Be 'https://kv-new.vault.azure.net/secrets/bot-client-secret/1'
+        Should -Invoke az -ModuleName PolBot -Times 0 -ParameterFilter { $args[2] -eq 'set' }
+    }
+
+    It 'stores a new version when the target holds another value' {
+        $script:targetValue = 'older-made-up-value'
+        Mock az $fakeVaults -ModuleName PolBot
+
+        $null = Copy-VaultSecret @copy
+
+        Should -Invoke az -ModuleName PolBot -Times 1 -ParameterFilter { $args[2] -eq 'set' -and $args -contains '--value=made-up-value' }
+    }
+
+    It 'never puts the value in its output' {
+        $script:targetValue = ''
+        Mock az $fakeVaults -ModuleName PolBot
+
+        $output = Copy-VaultSecret @copy *>&1 | Out-String
+
+        $output | Should -Not -Match 'made-up-value'
+    }
+
+    It 'names the command and not the value when az fails' {
+        Mock az { $global:LASTEXITCODE = ($args[2] -eq 'set') ? 1 : 0; ($args[2] -eq 'list') ? '[]' : '"made-up-value"' } -ModuleName PolBot
+
+        $call = { Copy-VaultSecret @copy }
+
+        $call | Should -Throw -ExpectedMessage 'az keyvault secret set failed with exit code 1.'
+    }
+}
+
 Describe 'Get-EnvFileValue' {
     It 'returns the value of the key' {
         $lines = 'CLIENT_ID=made-up-id', 'CLIENT_SECRET=made~up.Value_1', 'TENANT_ID=made-up-tenant'

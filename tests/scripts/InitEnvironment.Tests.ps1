@@ -5,7 +5,7 @@ BeforeAll {
         workload      = 'polbot'
         separator     = '-'
         instance      = '01'
-        resourceTypes = @{ resourceGroup = 'rg' }
+        resourceTypes = @{ resourceGroup = @{ abbreviation = 'rg'; separated = $true; uniqueSuffix = $false } }
         environments  = @{ sandbox = 'poc' }
         regions       = @{ westeurope = 'weu' }
     }
@@ -31,6 +31,23 @@ Describe 'Get-ResourceGroupName' {
         $name = Get-ResourceGroupName -Naming $realNaming -Environment 'sandbox' -Region 'northeurope'
 
         $name | Should -Be 'rg-polbot-poc-neu-01'
+    }
+
+    It 'writes the name as one word when the type is not separated' {
+        $compact = $naming.Clone()
+        $compact.resourceTypes = @{ resourceGroup = @{ abbreviation = 'rg'; separated = $false; uniqueSuffix = $false } }
+
+        $name = Get-ResourceGroupName -Naming $compact -Environment 'sandbox' -Region 'westeurope'
+
+        $name | Should -Be 'rgpolbotpocweu01'
+    }
+
+    It 'refuses a suffix on the resource group' {
+        $suffixed = $naming.Clone()
+        $suffixed.resourceTypes = @{ resourceGroup = @{ abbreviation = 'rg'; separated = $true; uniqueSuffix = $true } }
+
+        { Get-ResourceGroupName -Naming $suffixed -Environment 'sandbox' -Region 'westeurope' } |
+            Should -Throw '*cannot have a suffix*'
     }
 
     It 'refuses a region without a code' {

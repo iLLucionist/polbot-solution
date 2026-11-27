@@ -1,4 +1,4 @@
-#Requires -Modules powershell-yaml
+﻿#Requires -Modules powershell-yaml
 
 <#
 .SYNOPSIS
@@ -7,8 +7,9 @@ Moves an environment to another primary region (N-07).
 Each step asks for confirmation, in this order: write the new regions and resource
 group name to config/environments/<env>.yaml; create the new group; show the
 what-if of the foundation, then deploy it; delete the old group. The old group goes
-last, so a failure or a "no" leaves the old environment standing. A PBI that adds
-resources or data in a region extends this script (docs/backlog/README.md).
+last, so a failure or a "no" leaves the old environment standing. It moves a
+foundation only: for an environment with a Container App it refuses to start,
+until C16 makes it move the whole environment (design §12.4, "Van regio wisselen").
 .PARAMETER Environment
 The environment key, for example sandbox.
 .PARAMETER PrimaryRegion
@@ -37,6 +38,18 @@ $current = Get-EnvironmentConfig -Environment $Environment
 $values = Get-RegionConfig -Naming $naming -Environment $Environment -Current $current -PrimaryRegion $PrimaryRegion -AiRegion $AiRegion -SearchRegion $SearchRegion
 $oldGroup = $current['resourceGroup']
 $newGroup = $values['resourceGroup']
+$old = '--name', $oldGroup, '--subscription', $current['subscriptionId']
+
+# Refuse before anything changes when the group holds a Container App. This script cannot
+# move the app yet: the config would point at a new group while the bot, the app and the
+# bot secret stay in the old one.
+if (Invoke-Az -Arguments (@('group', 'exists') + $old)) {
+    $apps = Invoke-Az -Arguments @(
+        'resource', 'list', '--resource-group', $oldGroup, '--subscription', $current['subscriptionId'],
+        '--resource-type', 'Microsoft.App/containerApps', '--query', '[].name'
+    )
+    if ($apps) { throw "Resource group $oldGroup holds a Container App ($($apps -join ', ')); switch-region.ps1 cannot move the app yet (C16). Nothing was changed." }
+}
 
 # Show the change and write it to the environment file.
 foreach ($key in $values.Keys) { Write-Output "${key}: $($current[$key]) -> $($values[$key])" }
@@ -55,7 +68,6 @@ if (-not $PSCmdlet.ShouldProcess($newGroup, 'Deploy the foundation shown above')
 & "$PSScriptRoot/deploy-foundation.ps1" -Environment $Environment -Confirm:$false
 
 # Delete the old group last; there is nothing to delete when the name did not change.
-$old = '--name', $oldGroup, '--subscription', $current['subscriptionId']
 if ($oldGroup -eq $newGroup -or -not (Invoke-Az -Arguments (@('group', 'exists') + $old))) { return }
 if ($PSCmdlet.ShouldProcess($oldGroup, 'Delete resource group and everything in it')) {
     $null = Invoke-Az -Arguments (@('group', 'delete') + $old + @('--yes'))

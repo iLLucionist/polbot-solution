@@ -2,7 +2,8 @@
 
 # Base for the deploy scripts (design §12.4). First version from C00: read the
 # environment configuration, call az and the Teams CLI, build the arguments of the Teams
-# app details, read a deployment output, read a key from a .env file and summarise a what-if. C01 adds retry, writing outputs and validation (N-06).
+# app details, read a deployment output, read a key from a .env file, copy a secret
+# from vault to vault and summarise a what-if. C01 adds retry, writing outputs and validation (N-06).
 
 function Get-CommandName {
     <#
@@ -167,6 +168,50 @@ function Get-EnvFileValue {
     $value = $found[0].Substring($prefix.Length).Trim().Trim('"', "'")
     if (-not $value) { throw "$Name is empty in the file." }
     return $value
+}
+
+function Copy-VaultSecret {
+    <#
+    .SYNOPSIS
+    Copies one secret from a Key Vault to another under the same name and returns the ID of the secret in the target.
+    .DESCRIPTION
+    For a vault that is replaced while the old one still exists (design §12.4, "Een
+    vault vervangen"). The value stays inside this function: it is not returned,
+    printed or written to a file. When the target already holds the same value
+    nothing is stored, so a second run makes no new version. The caller needs Key
+    Vault Secrets Officer on both vaults.
+    .PARAMETER Subscription
+    The subscription of both vaults.
+    .PARAMETER SourceVault
+    The name of the vault that holds the secret.
+    .PARAMETER TargetVault
+    The name of the vault that receives it.
+    .PARAMETER Name
+    The name of the secret, the same in both vaults.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [string] $Subscription,
+        [Parameter(Mandatory)] [string] $SourceVault,
+        [Parameter(Mandatory)] [string] $TargetVault,
+        [Parameter(Mandatory)] [string] $Name
+    )
+
+    # Read the value from the source.
+    $byName = '--subscription', $Subscription, '--name', $Name
+    $value = Invoke-Az -Arguments (@('keyvault', 'secret', 'show', '--vault-name', $SourceVault) + $byName + @('--query', 'value'))
+
+    # Leave the target alone when it already holds this value. List first: show fails on a secret that is not there.
+    $target = '--vault-name', $TargetVault, '--subscription', $Subscription
+    $found = Invoke-Az -Arguments (@('keyvault', 'secret', 'list') + $target + @('--query', "[?name=='$Name'].id"))
+    if ($found) {
+        $current = Invoke-Az -Arguments (@('keyvault', 'secret', 'show', '--vault-name', $TargetVault) + $byName + @('--query', '{id:id, value:value}'))
+        if ($current.value -ceq $value) { return $current.id }
+    }
+
+    # Store it. --value=... as one argument: az reads a value that starts with a dash as an option otherwise.
+    return Invoke-Az -Arguments (@('keyvault', 'secret', 'set') + $target + @('--name', $Name, "--value=$value", '--query', 'id'))
 }
 
 function Get-TeamsAppUpdateArgumentList {

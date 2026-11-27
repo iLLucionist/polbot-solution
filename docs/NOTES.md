@@ -11,9 +11,14 @@ de implementatie; uitzonderingen op het design en open besluiten staan in
 `polbot-design/docs/NOTES.md`. Werk dit bestand bij als een script, een resource of
 een naam verandert.
 
-Na `switch-region.ps1` veranderen de namen; de actuele staan in
-`config/environments/sandbox.yaml` en in de outputs van de uitrol. Draai alles vanuit
-`~/Projects/polbot-solution`.
+De namen komen uit `config/naming.yaml`: per resourcetype de afkorting, wel of geen
+scheidingsteken en wel of geen suffix (design §12.2). Een andere vorm is een andere naam
+en dus een nieuwe resource naast de oude: kies de vorm vóór de eerste uitrol van een type.
+De actuele namen staan in `config/environments/sandbox.yaml` en in de outputs van de
+uitrol. Draai alles vanuit `~/Projects/polbot-solution`.
+
+`switch-region.ps1` weigert te starten zolang de resourcegroep een Container App bevat:
+het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 
 ## Eenmalig per terminal
 - `az account set --subscription <subscriptionId uit config/environments/sandbox.yaml>`:
@@ -134,14 +139,34 @@ De naam van de resource is `botClientId` uit `config/environments/sandbox.yaml`;
 - Single-tenant (D11): `az ad app show --id <botClientId> --query signInAudience -o tsv` geeft `AzureADMyOrg`.
 - Manifest (D11): `teams app manifest download <teamsAppId>` drukt het manifest af; onder `bots` staat alleen de scope `personal`.
 
-## Key Vault (vanaf C00 eenheid D)
-- `az keyvault secret show --vault-name kvpolbot<suffix> --name bot-client-secret --query "{id:id, enabled:attributes.enabled}"`
+## Key Vault (vanaf C00 eenheid D; de naam sinds C01 eenheid A2)
+De vault heet `kv-polbot-poc-neu-01`. Tot de wissel van eenheid A2 is gedraaid, staat het secret nog in
+`kvpolbot<suffix>`: vul dan die naam in.
+- `az keyvault secret show --vault-name kv-polbot-poc-neu-01 --name bot-client-secret --query "{id:id, enabled:attributes.enabled}"`
   Nooit zonder `--query`: dan drukt het commando de waarde af.
 - De verwijzing op de app: `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query properties.configuration.secrets`
   toont naam, `keyVaultUrl` en identiteit, geen waarde.
 - De variabelen van de container: hetzelfde met `--query "properties.template.containers[0].env"`; `CLIENT_SECRET` heeft alleen een `secretRef`.
-- De rol van de identiteit op de vault: `az role assignment list --scope $(az keyvault show --name kvpolbot<suffix> --query id -o tsv) --query "[].{rol:roleDefinitionName, soort:principalType}" -o table`
+- De rol van de identiteit op de vault: `az role assignment list --scope $(az keyvault show --name kv-polbot-poc-neu-01 --query id -o tsv) --query "[].{rol:roleDefinitionName, soort:principalType}" -o table`
   toont Key Vault Secrets User (ServicePrincipal) en Key Vault Secrets Officer (User).
+
+## Een vault vervangen (C01 eenheid A2; design §12.4, "Een vault vervangen")
+Als de naam van de vault wijzigt (andere naamvorm, `instance`), komt er een nieuwe vault naast de oude. Het
+secret zelf verandert niet: het gaat van vault naar vault, en een nieuw client secret is niet nodig. In deze volgorde:
+- De naam van de oude vault noteren; de volgende uitrol overschrijft de output:
+  `az deployment group show --name foundation --resource-group rg-polbot-poc-neu-01 --query properties.outputs.keyVaultName.value -o tsv`
+- `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox`: de nieuwe vault komt erbij, met beide rollen. De oude blijft staan.
+- `pwsh ./scripts/set-bot-secret.ps1 -Environment sandbox -FromVault <oude vault>` kopieert het secret en drukt alleen het ID af.
+  Het leest geen `.env` en verwijdert niets. Een weigering direct na de uitrol is de rol die nog doorwerkt: wacht een paar
+  minuten en draai het opnieuw. Een tweede run met dezelfde waarde maakt geen nieuwe versie.
+- `pwsh ./scripts/deploy-app.ps1 -Environment sandbox -ImageTag $(git rev-parse --short HEAD)`: een nieuwe revisie, die het
+  secret uit de nieuwe vault leest. Niet de tag van de draaiende image: het script bouwt bij iedere run en zou onder die
+  oude tag een andere image zetten. Faalt de uitrol op de verwijzing naar Key Vault, dan werkt de rol van de identiteit nog
+  door: wacht en draai hetzelfde opnieuw; de oude revisie blijft intussen draaien.
+- Controleren dat de bot op de nieuwe revisie antwoordt. Pas daarna de oude vault weg:
+  `az keyvault delete --name <oude vault> --resource-group rg-polbot-poc-neu-01` en `az keyvault purge --name <oude vault>`.
+  Tussen die twee haalt `az keyvault recover --name <oude vault>` hem nog terug; de purge is definitief.
+- Daarna hoort `az keyvault list-deleted` leeg te zijn.
 
 ## Opruimen en terugdraaien
 - De app weg: `az containerapp delete --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --yes`.

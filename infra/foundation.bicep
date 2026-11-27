@@ -3,7 +3,7 @@
 // Specific: reads config, computes names and composes the generic modules.
 // C02 adds the data plane and the roles from the CSV.
 
-import { resourceName, compactName } from 'modules/naming.bicep'
+import { resourceName } from 'modules/naming.bicep'
 import { roleDefinitionIds } from 'modules/rbac.bicep'
 
 @description('Environment to deploy: a key of environments below, such as sandbox.')
@@ -18,18 +18,20 @@ var environments = {
 var config = environments[environment]
 var location = config.primaryRegion
 
-// Six characters: the full thirteen do not fit in a Key Vault name (design §12.2).
+// Six characters: the full thirteen do not fit in the 24 of a Storage Account or
+// Key Vault. Every name gets it; the naming function uses it only where the type
+// asks for it in config/naming.yaml (design §12.2).
 var suffix = take(uniqueString(resourceGroup().id), 6)
 
 // Computed once: the module and the output of each both use it.
-var registryName = compactName('containerRegistry', environment, location, suffix)
-var keyVaultName = compactName('keyVault', environment, location, suffix)
+var registryName = resourceName('containerRegistry', '', environment, location, suffix)
+var keyVaultName = resourceName('keyVault', '', environment, location, suffix)
 
 // The identity the orchestrator runs as and pulls its image with.
 module identity 'modules/identity.bicep' = {
   name: 'identity'
   params: {
-    name: resourceName('managedIdentity', 'orchestrator', environment, location)
+    name: resourceName('managedIdentity', 'orchestrator', environment, location, suffix)
     location: location
   }
 }
@@ -54,7 +56,7 @@ module registry 'modules/registry.bicep' = {
 module monitoring 'modules/monitoring.bicep' = {
   name: 'monitoring'
   params: {
-    name: resourceName('logAnalytics', '', environment, location)
+    name: resourceName('logAnalytics', '', environment, location, suffix)
     location: location
     retentionInDays: config.appLogRetentionDays
   }
@@ -63,9 +65,9 @@ module monitoring 'modules/monitoring.bicep' = {
 module containerAppsEnvironment 'modules/container-apps-environment.bicep' = {
   name: 'containerAppsEnvironment'
   params: {
-    name: resourceName('containerAppsEnvironment', '', environment, location)
+    name: resourceName('containerAppsEnvironment', '', environment, location, suffix)
     location: location
-    logAnalyticsWorkspaceName: resourceName('logAnalytics', '', environment, location)
+    logAnalyticsWorkspaceName: resourceName('logAnalytics', '', environment, location, suffix)
   }
   // The workspace is found by name, so the order is not implied.
   dependsOn: [monitoring]

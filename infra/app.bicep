@@ -4,7 +4,7 @@
 // Specific: reads config, finds the foundation by name and composes the generic
 // modules.
 
-import { resourceName, compactName } from 'modules/naming.bicep'
+import { resourceName } from 'modules/naming.bicep'
 
 @description('Environment to deploy: a key of environments below, such as sandbox.')
 param environment string
@@ -27,7 +27,7 @@ var port = 8000
 // without a version, and never the value (design §4.1, §12.4).
 // az.environment(): the parameter environment above hides the function.
 var botSecretName = loadYamlContent('../config/naming.yaml').secretNames.botClientSecret
-var keyVaultName = compactName('keyVault', environment, location, suffix)
+var keyVaultName = resourceName('keyVault', '', environment, location, suffix)
 var botSecretUrl = 'https://${keyVaultName}${az.environment().suffixes.keyvaultDns}/secrets/${botSecretName}'
 
 // Before teams app create there is no bot: without CLIENT_ID the SDK refuses every
@@ -43,17 +43,17 @@ var botEnvironmentVariables = [
 // The name teams app create gave the bot resource (register-bot.ps1 -Name).
 var botDisplayName = 'PolBot'
 
-// Foundation resources, found by the names the naming functions give.
+// Foundation resources, found by the names the naming function gives.
 resource registry 'Microsoft.ContainerRegistry/registries@2025-11-01' existing = {
-  name: compactName('containerRegistry', environment, location, suffix)
+  name: resourceName('containerRegistry', '', environment, location, suffix)
 }
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' existing = {
-  name: resourceName('managedIdentity', 'orchestrator', environment, location)
+  name: resourceName('managedIdentity', 'orchestrator', environment, location, suffix)
 }
 
 resource containerAppsEnvironment 'Microsoft.App/managedEnvironments@2026-07-01' existing = {
-  name: resourceName('containerAppsEnvironment', '', environment, location)
+  name: resourceName('containerAppsEnvironment', '', environment, location, suffix)
 }
 
 // The orchestrator. M0 runs exactly one replica: de-duplication and the
@@ -61,7 +61,7 @@ resource containerAppsEnvironment 'Microsoft.App/managedEnvironments@2026-07-01'
 module containerApp 'modules/container-app.bicep' = {
   name: 'containerApp'
   params: {
-    name: resourceName('containerApp', 'api', environment, location)
+    name: resourceName('containerApp', 'api', environment, location, suffix)
     location: location
     environmentId: containerAppsEnvironment.id
     workloadProfileName: 'Consumption'

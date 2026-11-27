@@ -29,9 +29,14 @@ function Get-ResourceGroupName {
     if (-not $environmentCode) { throw "Environment '$Environment' has no code in config/naming.yaml." }
     if (-not $regionCode) { throw "Region '$Region' has no code in config/naming.yaml." }
 
-    # Type, workload, environment, region and instance, as in rg-polbot-poc-weu-01 (design §12.2).
-    $parts = $Naming.resourceTypes.resourceGroup, $Naming.workload, $environmentCode, $regionCode, $Naming.instance
-    return $parts -join $Naming.separator
+    # The form of the name comes from the type, as in infra/modules/naming.bicep (design §12.2).
+    # A suffix cannot be: it is computed from the ID of the group this name is for.
+    $form = $Naming.resourceTypes.resourceGroup
+    if ($form.uniqueSuffix) { throw 'resourceGroup has uniqueSuffix: true in config/naming.yaml; a resource group cannot have a suffix.' }
+
+    # Abbreviation, workload, environment, region and instance, as in rg-polbot-poc-weu-01.
+    $parts = $form.abbreviation, $Naming.workload, $environmentCode, $regionCode, $Naming.instance
+    return $parts -join ($form.separated ? $Naming.separator : '')
 }
 
 function Get-RegionConfig {
