@@ -34,7 +34,9 @@ param deployments modelDeployment[]
 param roleAssignments roleAssignment[]
 
 // The resource. Without its own subdomain Entra tokens do not work; keys are off, so
-// every call needs an Entra role (design §12.4, §17).
+// every call needs an Entra role (design §12.4, §17). Agent 365 logging is off: Azure
+// turns it on by default, and its data would follow the residency of the tenant
+// instead of the region (builder's decision, 2026-11-27).
 resource account 'Microsoft.CognitiveServices/accounts@2026-09-01' = {
   name: name
   location: location
@@ -44,6 +46,7 @@ resource account 'Microsoft.CognitiveServices/accounts@2026-09-01' = {
     customSubDomainName: name
     disableLocalAuth: true
     publicNetworkAccess: 'Enabled'
+    a365LoggingEnabled: false
   }
 }
 

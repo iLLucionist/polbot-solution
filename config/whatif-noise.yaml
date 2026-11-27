@@ -6,6 +6,8 @@
 # Container App from the what-if of app.bicep after its first deployment. For the
 # bot and its Teams channel from the what-if before app.bicep took them over: the
 # Teams CLI and az bot msteams create did not send these values (read in their source).
+# For Storage, Search and Foundry from the what-if after their first deployment (C02,
+# 2026-11-27): status values, defaults and the endpoint that Azure returns.
 Microsoft.App/containerApps:
   - properties.configuration.ingress.exposedPort
   - properties.configuration.ingress.traffic
@@ -24,6 +26,13 @@ Microsoft.BotService/botServices:
 Microsoft.BotService/botServices/channels:
   - properties.properties.acceptedTerms
   - properties.properties.isTeamsIvrEnabled
+Microsoft.CognitiveServices/accounts:
+  - properties.a365Status
+  - properties.allowProjectManagement
+Microsoft.CognitiveServices/accounts/deployments:
+  - properties.currentCapacity
+  - properties.deploymentState
+  - properties.raiPolicyName
 Microsoft.ContainerRegistry/registries:
   - properties.dataEndpointEnabled
   - properties.encryption
@@ -31,3 +40,14 @@ Microsoft.ContainerRegistry/registries:
   - properties.roleAssignmentMode
 Microsoft.ManagedIdentity/userAssignedIdentities:
   - properties
+Microsoft.Search/searchServices:
+  - properties.computeType
+  - properties.encryptionWithCmk
+  - properties.endpoint
+  - properties.knowledgeRetrieval
+  - properties.networkRuleSet
+Microsoft.Storage/storageAccounts/blobServices:
+  - properties
+Microsoft.Storage/storageAccounts/blobServices/containers:
+  - properties.defaultEncryptionScope
+  - properties.denyEncryptionScopeOverride
