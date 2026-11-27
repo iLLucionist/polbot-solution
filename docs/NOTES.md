@@ -140,8 +140,7 @@ De naam van de resource is `botClientId` uit `config/environments/sandbox.yaml`;
 - Manifest (D11): `teams app manifest download <teamsAppId>` drukt het manifest af; onder `bots` staat alleen de scope `personal`.
 
 ## Key Vault (vanaf C00 eenheid D; de naam sinds C01 eenheid A2)
-De vault heet `kv-polbot-poc-neu-01`. Tot de wissel van eenheid A2 is gedraaid, staat het secret nog in
-`kvpolbot<suffix>`: vul dan die naam in.
+De vault heet `kv-polbot-poc-neu-01`; de vorige, `kvpolbot<suffix>`, is op 27 november 2026 gepurged.
 - `az keyvault secret show --vault-name kv-polbot-poc-neu-01 --name bot-client-secret --query "{id:id, enabled:attributes.enabled}"`
   Nooit zonder `--query`: dan drukt het commando de waarde af.
 - De verwijzing op de app: `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query properties.configuration.secrets`
