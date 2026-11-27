@@ -40,6 +40,7 @@
             cpu                  = '0.25'
             memory               = '0.5Gi'
             appLogRetentionDays  = 30
+            corpusPath           = '../polbot-source-corpus'
         }
     }
 }
@@ -217,6 +218,15 @@ Describe 'Get-EnvironmentConfigError' {
         $problems = @(Get-EnvironmentConfigError -Config $config -Naming (Get-NamingFixture) -Environment 'sandbox')
 
         $problems | Should -Be @('allowedUserObjectIds is not a list')
+    }
+
+    It 'names a missing corpusPath, which publish-sources.ps1 and build-corpus.ps1 read' {
+        $config = Get-EnvironmentFixture
+        $config.Remove('corpusPath')
+
+        $problems = @(Get-EnvironmentConfigError -Config $config -Naming (Get-NamingFixture) -Environment 'sandbox')
+
+        $problems | Should -Be @('corpusPath is missing or empty')
     }
 
     It 'names a missing searchSku' {

@@ -21,13 +21,15 @@
         'LocalOutput.psm1',
         'Assignments.psm1',
         'Readiness.psm1',
-        'TeamsApp.psm1'
+        'TeamsApp.psm1',
+        'Corpus.psm1'
     )
     FunctionsToExport = @(
         'Get-CommandName',
         'Invoke-Az',
         'Invoke-Git',
         'Invoke-TeamsCli',
+        'Invoke-Uv',
         'Format-ScriptError',
         'Write-ScriptError',
         'Get-ResourceType',
@@ -70,7 +72,10 @@
         'Get-EmbeddingRequest',
         'Invoke-ReadinessCheck',
         'Get-TeamsAppUpdateArgumentList',
-        'Get-AccentColorArgumentList'
+        'Get-AccentColorArgumentList',
+        'Get-CorpusDocumentPath',
+        'Get-SourceFilePattern',
+        'Get-SourceUploadRequest'
     )
     CmdletsToExport   = @()
     VariablesToExport = @()

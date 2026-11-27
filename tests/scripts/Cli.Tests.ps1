@@ -128,3 +128,26 @@ Describe 'Invoke-TeamsCli' {
         $call | Should -Throw -ExpectedMessage 'teams app create failed with exit code 1: *Not logged in.*'
     }
 }
+
+Describe 'Invoke-Uv' {
+    AfterEach {
+        $global:LASTEXITCODE = 0
+    }
+
+    It 'runs the command from the project folder and lets its output through' {
+        Mock uv { $global:LASTEXITCODE = 0; 'validate: 3 documents valid' } -ModuleName Cli
+
+        $output = Invoke-Uv -Path '/repo' -Arguments 'polbot-corpus', 'validate', '--source', '/corpus/documents'
+
+        $output | Should -Be 'validate: 3 documents valid'
+        Should -Invoke uv -ModuleName Cli -ParameterFilter { ($args[0..4] -join ' ') -eq '--directory /repo run polbot-corpus validate' }
+    }
+
+    It 'names the failed command without its options' {
+        Mock uv { $global:LASTEXITCODE = 1 } -ModuleName Cli
+
+        $call = { Invoke-Uv -Path '/repo' -Arguments 'polbot-corpus', 'index', '--in', 'build/corpus.jsonl' }
+
+        $call | Should -Throw -ExpectedMessage 'uv run polbot-corpus index failed with exit code 1.'
+    }
+}

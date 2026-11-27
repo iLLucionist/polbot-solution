@@ -189,6 +189,7 @@ Describe 'Get-EnvironmentStartValue' {
             primaryRegion   = 'northeurope'
             aiRegion        = 'swedencentral'
             searchRegion    = 'swedencentral'
+            corpusPath      = '../polbot-source-corpus'
             botClientId     = ''
             teamsAppId      = ''
         }

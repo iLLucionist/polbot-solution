@@ -35,7 +35,8 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   Tests: `pwsh -c 'Invoke-Pester -Path tests/scripts'`; één bestand: `-Path tests/scripts/WhatIf.Tests.ps1`.
 - De basis van de scripts is `scripts/lib/PolBot.psd1`, met daarachter één module per onderwerp (sinds C01 eenheid A3):
   generiek `Cli`, `ScriptError`, `WhatIf`, `KeyVault`, `DotEnv`, `Git`, `ContainerImage`, `Readiness` (sinds C02); specifiek `Config`,
-  `EnvironmentFile`, `Deployment`, `LocalOutput`, `Assignments`, `TeamsApp`. Welke functies er zijn:
+  `EnvironmentFile`, `Deployment`, `LocalOutput`, `Assignments`, `TeamsApp`, `Corpus` (sinds C03). `uv` roept alleen `Invoke-Uv` aan
+  (in `Cli`), vanuit de root van de repository. Welke functies er zijn:
   `pwsh -c 'Import-Module ./scripts/lib/PolBot.psd1; Get-Command -Module PolBot'`. Een nieuwe functie hoort ook in
   `FunctionsToExport` van het manifest.
 - Valkuil: een script met `#Requires -Modules ...` eindigt onder `pwsh -File` (7.7) met exitcode 0, ook na `exit 1`.
@@ -52,6 +53,28 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 - Chunkgrootte en overlap komen uit `config/application.yaml` (`chunkSizeTokens`, `chunkOverlapPercent`),
   gemeten met `tiktoken` (`cl100k_base`). Buiten de root van de repository: `--config <pad>`. Die codering downloadt `tiktoken` bij de eerste `build` eenmalig.
 - De corpuscommit is de `HEAD` van de corpusrepository: commit daar vóór een build.
+
+## De bronnen publiceren en de index bouwen (sinds C03 eenheid B; design §13.2, §13.7)
+Vooraf: `az login`, en de foundation is uitgerold (de namen komen uit haar outputs). `corpusPath` in
+`config/environments/sandbox.yaml` is verplicht: het pad naar de corpusrepository, vanaf de root van deze repository.
+- `pwsh ./scripts/publish-sources.ps1 -Environment sandbox` zet de bronbestanden en sidecars uit `documents/` in de container
+  `sources` van `stpolbotpocneu01`, onder `<corpuscommit>/` (`az storage blob upload-batch --auth-mode login --overwrite`,
+  één aanroep per bestandstype met `--pattern`: `*.pdf`, `*.docx`, `*.md`, `*.yml`). Het neemt wat in de map staat, ook wat
+  nog niet gecommit is; andere bestanden, zoals `.DS_Store`, blijven lokaal. De typen zijn die van `polbot-corpus validate`
+  (`discover.py`); een Pester-test houdt ze gelijk. Een tweede run op dezelfde commit overschrijft dezelfde blobs. Een
+  geweigerde upload (rol werkt nog door) probeert het tot vijf keer, een minuut na elkaar. Met `-WhatIf` uploadt het niets.
+- Bekijken: `az storage blob list --auth-mode login --account-name stpolbotpocneu01 --container-name sources --prefix <corpuscommit>/ --query "[].name" -o tsv`.
+- `pwsh ./scripts/build-corpus.ps1 -Environment sandbox` draait `polbot-corpus validate`, `build` (naar `build/`) en `index`,
+  en stopt bij de eerste die faalt. Met `-WhatIf` valideert en bouwt het, en blijft de index zoals hij is.
+- Los: `uv run polbot-corpus index --in build/corpus.jsonl --environment sandbox`. Het leest Search-endpoint, indexnaam,
+  Foundry-endpoint en embeddingdeployment uit `.local/outputs.sandbox.json`, en analyzer en dimensies uit
+  `config/application.yaml` (`searchAnalyzer`, `embeddingDimensions`). Het embedt eerst alles (64 chunks per aanroep;
+  faalt dat, dan blijft de oude index staan), verwijdert dan de index, maakt hem opnieuw en uploadt (100 per aanroep),
+  en controleert dat het aantal documenten gelijk is aan het aantal chunks. Een geweigerde aanroep (401 of 403) probeert
+  het tot tien keer, een minuut na elkaar. Aanmelden met `DefaultAzureCredential`, lokaal dus de `az login`.
+- Zolang `index` loopt, is de index leeg of half gevuld: een vraag aan de bot geeft dan geen of een onvolledig antwoord.
+- Aantal documenten: `az rest --method get --url "https://<resource>.search.windows.net/indexes/polbot-corpus/docs/\$count?api-version=2026-10-01" --resource https://search.azure.com`.
+- Een testvraag met de security filter: `az rest --method post --url "https://<resource>.search.windows.net/indexes/polbot-corpus/docs/search?api-version=2026-10-01" --resource https://search.azure.com --headers Content-Type=application/json --body "{\"search\": \"proeftijd\", \"filter\": \"access/any(a: search.in(a, 'all-employees'))\", \"select\": \"id,title,section\", \"top\": 3}" --query "value[].{id:id, titel:title, sectie:section}" -o table`.
 
 ## Container-runtime installeren (eenmalig, Colima)
 - `brew install colima docker docker-buildx`: de Linux-VM met de Docker-engine,
@@ -75,7 +98,8 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 
 ## Uitrollen
 - Alles in één keer: `pwsh ./scripts/deploy.ps1 -Environment sandbox`, eerst met `-WhatIf`. Het draait
-  `deploy-foundation.ps1` en `deploy-app.ps1` na elkaar en stopt bij de eerste stap die faalt (exitcode 1).
+  `deploy-foundation.ps1`, `deploy-app.ps1`, `publish-sources.ps1` en `build-corpus.ps1` na elkaar en stopt bij de eerste
+  stap die faalt (exitcode 1).
 - Een losse stap: `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox` of `pwsh ./scripts/deploy-app.ps1 -Environment sandbox`,
   ook met `-WhatIf`. Welke stap bij welke wijziging: design §12.4, "Welke stap wanneer".
 - De tag van de image kiest `deploy-app.ps1` zelf: de korte commit-hash, en bij een werkmap met wijzigingen of nieuwe bestanden

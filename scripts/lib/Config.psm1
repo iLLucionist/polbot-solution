@@ -132,7 +132,7 @@ function Get-EnvironmentConfigError {
 
     # The keys that need a value, the ones that may be empty, and the allowlist.
     $filled = 'tenantId', 'subscriptionId', 'resourceGroup', 'builderObjectId', 'primaryRegion', 'aiRegion', 'searchRegion',
-    'searchSku', 'searchIndexName', 'appLogRetentionDays', 'cpu', 'memory', 'minReplicas', 'maxReplicas'
+    'searchSku', 'searchIndexName', 'appLogRetentionDays', 'cpu', 'memory', 'minReplicas', 'maxReplicas', 'corpusPath'
     foreach ($key in $filled) {
         if ($null -eq $Config[$key] -or '' -eq $Config[$key]) { "$key is missing or empty" }
     }

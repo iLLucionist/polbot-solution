@@ -1,4 +1,4 @@
-﻿# Calling the external CLIs, az, git and teams (design §12.4, "De basis").
+﻿# Calling the external CLIs, az, git, teams and uv (design §12.4, "De basis").
 # Generic: knows nothing of PolBot. One function calls each CLI; an error names the
 # command without its options, because an option value can be a secret.
 # Uses no other module.
@@ -97,4 +97,27 @@ function Invoke-TeamsCli {
     if ($LASTEXITCODE -eq 0) { return $output | ConvertFrom-Json }
 
     throw "teams $(Get-CommandName -Arguments $Arguments) failed with exit code ${LASTEXITCODE}: $($output -join ' ')"
+}
+
+function Invoke-Uv {
+    <#
+    .SYNOPSIS
+    Runs one command of a uv project from its folder and lets its output through. The only function that calls uv.
+    .DESCRIPTION
+    uv run starts in the project folder, so relative paths and the defaults of the
+    command resolve from there. The command prints its own errors.
+    .PARAMETER Path
+    The project folder, such as the root of this repository.
+    .PARAMETER Arguments
+    The arguments after "uv run": the command and its options.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Path,
+        [Parameter(Mandatory)] [string[]] $Arguments
+    )
+
+    # Run it from that folder; its exit code says whether it worked.
+    & uv --directory $Path run @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "uv run $(Get-CommandName -Arguments $Arguments) failed with exit code $LASTEXITCODE." }
 }

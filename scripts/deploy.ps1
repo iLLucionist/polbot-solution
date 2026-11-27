@@ -2,11 +2,11 @@
 .SYNOPSIS
 Rolls out one environment: the deploy steps in order (design §12.4).
 .DESCRIPTION
-Runs deploy-foundation.ps1 and then deploy-app.ps1 for the same environment, and
-stops at the first step that fails. Every step can run alone and twice, so a
-second run at the same commit changes nothing. publish-sources.ps1 and
-build-corpus.ps1 join in C03. With -WhatIf every step only shows what it would
-change.
+Runs deploy-foundation.ps1, deploy-app.ps1, publish-sources.ps1 and
+build-corpus.ps1 for the same environment, in that order, and stops at the first
+step that fails. Every step can run alone and twice, so a second run at the same
+commits changes nothing; build-corpus.ps1 rebuilds the index with the same
+content. With -WhatIf every step only shows what it would change.
 .PARAMETER Environment
 The environment key, for example sandbox.
 #>
@@ -27,7 +27,7 @@ $WhatIfPreference = $whatIf
 trap { Write-ScriptError -Script $PSCommandPath -ErrorRecord $_; exit 1 }
 
 # Each step prints its own error line and exits with 1, which sets $? to false here.
-foreach ($step in 'deploy-foundation.ps1', 'deploy-app.ps1') {
+foreach ($step in 'deploy-foundation.ps1', 'deploy-app.ps1', 'publish-sources.ps1', 'build-corpus.ps1') {
     & "$PSScriptRoot/$step" -Environment $Environment -WhatIf:$WhatIfPreference
     if (-not $?) { exit 1 }
 }
