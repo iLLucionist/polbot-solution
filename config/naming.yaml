@@ -1,0 +1,29 @@
+# Naming rules (design §12.2). Read by infra/modules/naming.bicep, infra/app.bicep
+# and scripts/init-environment.ps1.
+workload: polbot
+separator: "-"
+instance: "01"
+resourceTypes:
+  resourceGroup: rg
+  containerApp: ca
+  containerAppsJob: caj
+  containerAppsEnvironment: cae
+  containerRegistry: cr
+  storageAccount: st
+  searchService: srch
+  foundry: aif
+  botService: bot
+  logAnalytics: log
+  keyVault: kv
+  managedIdentity: id
+environments:
+  sandbox: poc
+  development: dev
+  test: tst
+  acceptance: acc
+  production: prd
+regions:
+  westeurope: weu
+  swedencentral: swc
+secretNames:
+  botClientSecret: bot-client-secret

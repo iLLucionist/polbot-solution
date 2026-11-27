@@ -1,0 +1,101 @@
+﻿#Requires -Modules powershell-yaml
+
+# Functions for scripts/init-environment.ps1 (design §12.4). Kept apart from the
+# script so Pester loads them without running the interactive part. C01 moves
+# what is shared into PolBot.psm1.
+
+function Get-ResourceGroupName {
+    <#
+    .SYNOPSIS
+    Returns the proposed resource group name of an environment, from the naming rules.
+    .PARAMETER Naming
+    The content of config/naming.yaml.
+    .PARAMETER Environment
+    The environment key, for example sandbox.
+    .PARAMETER Region
+    The Azure region of the group, for example westeurope.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $Naming,
+        [Parameter(Mandatory)] [string] $Environment,
+        [Parameter(Mandatory)] [string] $Region
+    )
+
+    # Both codes must exist, or the name gets an empty part.
+    $environmentCode = $Naming.environments[$Environment]
+    $regionCode = $Naming.regions[$Region]
+    if (-not $environmentCode) { throw "Environment '$Environment' has no code in config/naming.yaml." }
+    if (-not $regionCode) { throw "Region '$Region' has no code in config/naming.yaml." }
+
+    # Type, workload, environment, region and instance, as in rg-polbot-poc-weu-01 (design §12.2).
+    $parts = $Naming.resourceTypes.resourceGroup, $Naming.workload, $environmentCode, $regionCode, $Naming.instance
+    return $parts -join $Naming.separator
+}
+
+function ConvertTo-EnvironmentYaml {
+    <#
+    .SYNOPSIS
+    Returns the YAML content of an environment file: the current values, completed with the new ones.
+    .DESCRIPTION
+    A new value fills a key that is missing or empty. With -Force it also replaces a
+    filled key, but an empty new value never erases one: botClientId and teamsAppId
+    keep what unit D wrote. Keys that only the current file has stay as they are.
+    .PARAMETER Current
+    The content of the existing environment file; empty for a new file.
+    .PARAMETER Values
+    The values this run determined, in the order a new file lists them.
+    .PARAMETER Force
+    Replace filled values as well.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [System.Collections.IDictionary] $Current,
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $Values,
+        [switch] $Force
+    )
+
+    # Start from the current file, in its own order.
+    $config = [ordered]@{}
+    foreach ($key in $Current.Keys) { $config[$key] = $Current[$key] }
+
+    # Fill what is open; with -Force, replace with every value that is not empty.
+    foreach ($key in $Values.Keys) {
+        if (-not $config[$key] -or ($Force -and $Values[$key])) { $config[$key] = $Values[$key] }
+    }
+
+    return ConvertTo-Yaml $config
+}
+
+function Read-Choice {
+    <#
+    .SYNOPSIS
+    Returns the value of one choice: the parameter, the current value, or the builder's answer.
+    .DESCRIPTION
+    The question is asked only when no parameter gives the value and the current file
+    has none, or -Force asks to replace it. An empty answer takes the proposal.
+    .PARAMETER Given
+    The value passed as a script parameter; empty when not passed.
+    .PARAMETER Current
+    The value in the existing environment file; empty when missing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string], [object])]
+    param(
+        [Parameter(Mandatory)] [string] $Question,
+        [Parameter(Mandatory)] [string] $Proposal,
+        [string] $Given,
+        [object] $Current,
+        [switch] $Force
+    )
+
+    # A parameter answers without asking; a filled value stays unless -Force.
+    if ($Given) { return $Given }
+    if ($Current -and -not $Force) { return $Current }
+
+    # Ask, with the proposal as the default answer.
+    $answer = Read-Host "$Question [$Proposal]"
+    return $answer ? $answer : $Proposal
+}
