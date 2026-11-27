@@ -92,9 +92,18 @@ Vooraf: `teams login` en `az login` op dezelfde tenant (`teams status`), en de a
   (design §12.5, controle 2, stap 5). Zonder dat recht weigert Teams de installatie met "Permissions needed".
 - `pwsh ./scripts/register-bot.ps1 -Environment sandbox -Name PolBot` draait `teams app create --azure` met subscription en
   resourcegroep uit de config en het adres van de Container App uit de uitrol, schrijft `botClientId` en `teamsAppId` in
-  `config/environments/sandbox.yaml` en zet de scope van de bot op `personal`. De CLI schrijft `CLIENT_ID`, `CLIENT_SECRET`
-  en `TENANT_ID` naar `.env` in de repositorymap. Een tweede run registreert niets en zet alleen de scope opnieuw.
-  Met `-WhatIf` doet het niets.
+  `config/environments/sandbox.yaml`. De CLI schrijft `CLIENT_ID`, `CLIENT_SECRET` en `TENANT_ID` naar `.env` in de
+  repositorymap. Bij iedere run zet het daarna de gegevens van de app uit `config/teams-app.yaml` (vanaf C00 eenheid F):
+  eerst de accentkleur (`teams app manifest update`), dan in één `teams app update` de scope `personal`, de ontwikkelaar,
+  beide omschrijvingen, het versienummer en de iconen `assets/teams-app/color.png` en `outline.png` als ze er staan.
+  Een foute waarde in de config (korte omschrijving langer dan 80 tekens, accentkleur niet `#` plus zes tekens) stopt
+  het script vóór de eerste aanroep. Een tweede run registreert niets en verandert niets. Met `-WhatIf` doet het niets.
+- Gegevens of iconen gewijzigd: verhoog `version` in `config/teams-app.yaml` (tussen aanhalingstekens), commit, draai
+  `register-bot.ps1`, verwijder de app in Teams en voeg haar opnieuw toe; pas dan toont het installatiescherm de nieuwe
+  gegevens. Het manifest bekijken: `teams app manifest download <teamsAppId>`.
+- Valkuil van de Teams CLI 3.1.0: `teams app update <id> --version 1.1.0` drukt de versie van de CLI af en verandert
+  niets, want `--version` is ook een optie van het hoofdprogramma. Schrijf `--version=1.1.0`; het script geeft iedere
+  optie zo mee.
 - Draai tot `.env` weg is geen `uv run pytest` of `uvicorn`: de SDK laadt dat bestand bij het importeren.
 - `pwsh ./scripts/set-bot-secret.ps1 -Environment sandbox` leest `CLIENT_SECRET` uit `.env`, zet het in de vault, drukt
   alleen het ID van het secret af en verwijdert `.env`. Met `-WhatIf` leest het het bestand en verandert het niets. De naam

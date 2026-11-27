@@ -96,6 +96,10 @@ General:
 - Follow the folder layout of design §8. Do not move folders.
 - No secret, key, tenant-specific value or resource name in code. Values come
   from `config/` or from deployment outputs.
+- A unit that changes a value in `config/teams-app.yaml` or an icon in
+  `assets/teams-app/` also raises `version` in that file (design §12.4): the
+  next patch number, unless the builder names another. Name the new number at
+  the review stop, so the builder can change it before the commit.
 - Check SDK and CLI usage against current documentation; do not rely on memory
   for the Teams SDK, the Teams CLI or Bicep details.
 

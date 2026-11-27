@@ -9,4 +9,5 @@ infra/.generated
 docs
 tests
 build
+assets
 **/__pycache__
