@@ -4,12 +4,13 @@
 .SYNOPSIS
 Rolls out the foundation of one environment (design §12.4).
 .DESCRIPTION
-First version (C00, N-06): creates the resource group when it is missing and
-does nothing when it exists. Unit B adds foundation.bicep.
+First version (C00, N-06): creates the resource group when it is missing, then
+deploys infra/foundation.bicep. With -WhatIf it changes nothing and shows what
+foundation.bicep would change. C01 adds the roles from the CSV and the outputs.
 .PARAMETER Environment
 The environment key, for example sandbox.
 #>
-[CmdletBinding()]
+[CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter(Mandatory)] [string] $Environment
 )
@@ -22,12 +23,20 @@ Import-Module "$PSScriptRoot/lib/PolBot.psm1" -Force
 $config = Get-EnvironmentConfig -Environment $Environment
 $group = $config['resourceGroup']
 $subscription = $config['subscriptionId']
+$target = '--resource-group', $group, '--subscription', $subscription
 
-# Create the resource group only when it is missing, so a second run changes nothing.
-if (Invoke-Az -Arguments 'group', 'exists', '--name', $group, '--subscription', $subscription) {
-    Write-Output "Resource group $group exists; nothing to do."
+# Create the resource group when it is missing; with -WhatIf it must exist already.
+if ($PSCmdlet.ShouldProcess($group, 'Create resource group if missing')) {
+    $created = Initialize-ResourceGroup -Config $config
+    Write-Output ($created ? "Created resource group $group in $($config['primaryRegion'])." : "Resource group $group exists.")
+}
+
+# Deploy foundation.bicep, or with -WhatIf show what it would change.
+$template = '--name', 'foundation', '--template-file', "$PSScriptRoot/../infra/foundation.bicep"
+if ($PSCmdlet.ShouldProcess($group, 'Deploy foundation.bicep')) {
+    $deployment = Invoke-Az -Arguments (@('deployment', 'group', 'create') + $target + $template)
+    Write-Output "Deployed foundation.bicep: $($deployment.properties.provisioningState)."
 }
 else {
-    $created = Invoke-Az -Arguments 'group', 'create', '--name', $group, '--location', $config['primaryRegion'], '--subscription', $subscription
-    Write-Output "Created resource group $group in $($created.location)."
+    Invoke-Az -Text -Arguments (@('deployment', 'group', 'what-if') + $target + $template)
 }

@@ -34,6 +34,37 @@ function Get-ResourceGroupName {
     return $parts -join $Naming.separator
 }
 
+function Get-RegionConfig {
+    <#
+    .SYNOPSIS
+    Returns the regions and resource group name of an environment that moves to another primary region.
+    .DESCRIPTION
+    The AI and Search regions keep their current value unless new ones are given.
+    The group name follows the new primary region, by the naming rules.
+    .PARAMETER Naming
+    The content of config/naming.yaml.
+    .PARAMETER Current
+    The current environment configuration.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param(
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $Naming,
+        [Parameter(Mandatory)] [string] $Environment,
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $Current,
+        [Parameter(Mandatory)] [string] $PrimaryRegion,
+        [string] $AiRegion,
+        [string] $SearchRegion
+    )
+
+    return [ordered]@{
+        primaryRegion = $PrimaryRegion
+        aiRegion      = $AiRegion ? $AiRegion : $Current['aiRegion']
+        searchRegion  = $SearchRegion ? $SearchRegion : $Current['searchRegion']
+        resourceGroup = Get-ResourceGroupName -Naming $Naming -Environment $Environment -Region $PrimaryRegion
+    }
+}
+
 function ConvertTo-EnvironmentYaml {
     <#
     .SYNOPSIS

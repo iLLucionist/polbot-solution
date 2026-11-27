@@ -24,6 +24,7 @@ environments:
   production: prd
 regions:
   westeurope: weu
+  northeurope: neu
   swedencentral: swc
 secretNames:
   botClientSecret: bot-client-secret

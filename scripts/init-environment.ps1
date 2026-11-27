@@ -46,7 +46,7 @@ $account = az account show --query '{tenantId:tenantId, subscriptionId:id}' --ou
 $builder = az ad signed-in-user show --query '{id:id, mail:mail, upn:userPrincipalName}' --output json | ConvertFrom-Json
 
 # Ask for the choices that are still open; the regions first, the group name follows the primary one (design §9).
-$primary = Read-Choice -Question 'Primary region' -Proposal 'westeurope' -Given $PrimaryRegion -Current $current['primaryRegion'] -Force:$Force
+$primary = Read-Choice -Question 'Primary region' -Proposal 'northeurope' -Given $PrimaryRegion -Current $current['primaryRegion'] -Force:$Force
 $ai = Read-Choice -Question 'AI region' -Proposal 'swedencentral' -Given $AiRegion -Current $current['aiRegion'] -Force:$Force
 $search = Read-Choice -Question 'Search region' -Proposal 'swedencentral' -Given $SearchRegion -Current $current['searchRegion'] -Force:$Force
 $groupProposal = Get-ResourceGroupName -Naming $naming -Environment $Environment -Region $primary

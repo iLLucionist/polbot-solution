@@ -25,15 +25,21 @@ function Invoke-Az {
     Runs one az command and returns its JSON output as objects. The only function that calls az.
     .PARAMETER Arguments
     The az arguments, without "az" and without an output format.
+    .PARAMETER Text
+    Return the output lines as az prints them, for commands that print text for a
+    reader, such as what-if.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)] [string[]] $Arguments
+        [Parameter(Mandatory)] [string[]] $Arguments,
+        [switch] $Text
     )
 
     # Run az; its exit code says whether it worked.
-    $json = & az @Arguments --output json --only-show-errors
-    if ($LASTEXITCODE -eq 0) { return $json | ConvertFrom-Json }
+    $format = $Text ? @() : @('--output', 'json')
+    $output = & az @Arguments @format --only-show-errors
+    # Text and empty output come back as they are; some commands, such as group delete, print nothing.
+    if ($LASTEXITCODE -eq 0) { return ($Text -or -not $output) ? $output : ($output | ConvertFrom-Json) }
 
     throw "az $(Get-AzCommandName -Arguments $Arguments) failed with exit code $LASTEXITCODE."
 }
@@ -41,12 +47,12 @@ function Invoke-Az {
 function Get-EnvironmentConfig {
     <#
     .SYNOPSIS
-    Returns the content of config/environments/<env>.yaml.
+    Returns the content of config/environments/<env>.yaml, keys in the order of the file.
     .PARAMETER Environment
     The environment key, for example sandbox.
     #>
     [CmdletBinding()]
-    [OutputType([hashtable])]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param(
         [Parameter(Mandatory)] [string] $Environment
     )
@@ -57,5 +63,27 @@ function Get-EnvironmentConfig {
         throw "config/environments/$Environment.yaml not found; run scripts/init-environment.ps1 first."
     }
 
-    return Get-Content $path -Raw | ConvertFrom-Yaml
+    return Get-Content $path -Raw | ConvertFrom-Yaml -Ordered
+}
+
+function Initialize-ResourceGroup {
+    <#
+    .SYNOPSIS
+    Creates the resource group of an environment when it is missing; returns true when it created one.
+    .PARAMETER Config
+    The environment configuration: resourceGroup, primaryRegion and subscriptionId.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $Config
+    )
+
+    # Leave an existing group alone, so a second run changes nothing.
+    $group = '--name', $Config['resourceGroup'], '--subscription', $Config['subscriptionId']
+    if (Invoke-Az -Arguments (@('group', 'exists') + $group)) { return $false }
+
+    # Create it in the primary region.
+    $null = Invoke-Az -Arguments (@('group', 'create') + $group + @('--location', $Config['primaryRegion']))
+    return $true
 }

@@ -1,0 +1,86 @@
+// Foundation of the sandbox environment, first version (design §12.4, §17 step 0):
+// registry, identity, Log Analytics, Container Apps environment and Key Vault.
+// Specific: reads config, computes names and composes the generic modules.
+// C01 adds the other environments, C02 the data plane and the roles from the CSV.
+
+import { resourceName, compactName } from 'modules/naming.bicep'
+import { roleDefinitionIds } from 'modules/rbac.bicep'
+
+var environment = 'sandbox'
+var config = loadYamlContent('../config/environments/sandbox.yaml')
+var location = config.primaryRegion
+
+// Six characters: the full thirteen do not fit in a Key Vault name (design §12.2).
+var suffix = take(uniqueString(resourceGroup().id), 6)
+
+// Log retention of the workspace; C01 moves it to config as appLogRetentionDays.
+var logRetentionDays = 30
+
+// The identity the orchestrator runs as and pulls its image with.
+module identity 'modules/identity.bicep' = {
+  name: 'identity'
+  params: {
+    name: resourceName('managedIdentity', 'orchestrator', environment, location)
+    location: location
+  }
+}
+
+// The registry; the identity may pull from it.
+module registry 'modules/registry.bicep' = {
+  name: 'registry'
+  params: {
+    name: compactName('containerRegistry', environment, location, suffix)
+    location: location
+    roleAssignments: [
+      {
+        principalId: identity.outputs.principalId
+        principalType: 'ServicePrincipal'
+        roleDefinitionId: roleDefinitionIds.AcrPull
+      }
+    ]
+  }
+}
+
+// The workspace for logs, and the Container Apps environment that writes to it.
+module monitoring 'modules/monitoring.bicep' = {
+  name: 'monitoring'
+  params: {
+    name: resourceName('logAnalytics', '', environment, location)
+    location: location
+    retentionInDays: logRetentionDays
+  }
+}
+
+module containerAppsEnvironment 'modules/container-apps-environment.bicep' = {
+  name: 'containerAppsEnvironment'
+  params: {
+    name: resourceName('containerAppsEnvironment', '', environment, location)
+    location: location
+    logAnalyticsWorkspaceName: resourceName('logAnalytics', '', environment, location)
+  }
+  // The workspace is found by name, so the order is not implied.
+  dependsOn: [monitoring]
+}
+
+// The vault for the bot secret: the identity reads it, the builder stores it (design §12.4).
+module keyVault 'modules/key-vault.bicep' = {
+  name: 'keyVault'
+  params: {
+    name: compactName('keyVault', environment, location, suffix)
+    location: location
+    tenantId: config.tenantId
+    softDeleteRetentionInDays: 7
+    roleAssignments: [
+      {
+        principalId: identity.outputs.principalId
+        principalType: 'ServicePrincipal'
+        roleDefinitionId: roleDefinitionIds['Key Vault Secrets User']
+      }
+      {
+        principalId: config.builderObjectId
+        principalType: 'User'
+        roleDefinitionId: roleDefinitionIds['Key Vault Secrets Officer']
+      }
+    ]
+  }
+}

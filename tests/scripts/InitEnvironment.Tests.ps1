@@ -28,9 +28,9 @@ Describe 'Get-ResourceGroupName' {
     It 'gives the design example from config/naming.yaml' {
         $realNaming = Get-Content "$PSScriptRoot/../../config/naming.yaml" -Raw | ConvertFrom-Yaml
 
-        $name = Get-ResourceGroupName -Naming $realNaming -Environment 'sandbox' -Region 'westeurope'
+        $name = Get-ResourceGroupName -Naming $realNaming -Environment 'sandbox' -Region 'northeurope'
 
-        $name | Should -Be 'rg-polbot-poc-weu-01'
+        $name | Should -Be 'rg-polbot-poc-neu-01'
     }
 
     It 'refuses a region without a code' {
@@ -41,6 +41,41 @@ Describe 'Get-ResourceGroupName' {
     It 'refuses an environment without a code' {
         { Get-ResourceGroupName -Naming $naming -Environment 'staging' -Region 'westeurope' } |
             Should -Throw "*Environment 'staging'*"
+    }
+}
+
+Describe 'Get-RegionConfig' {
+    BeforeAll {
+        $script:regionNaming = $naming.Clone()
+        $regionNaming.regions = @{ westeurope = 'weu'; northeurope = 'neu' }
+        $script:current = [ordered]@{ aiRegion = 'swedencentral'; searchRegion = 'swedencentral' }
+    }
+
+    It 'names the group after the new primary region' {
+        $config = Get-RegionConfig -Naming $regionNaming -Environment 'sandbox' -Current $current -PrimaryRegion 'northeurope'
+
+        $config.primaryRegion | Should -Be 'northeurope'
+        $config.resourceGroup | Should -Be 'rg-polbot-poc-neu-01'
+    }
+
+    It 'keeps the AI and Search regions when none are given' {
+        $config = Get-RegionConfig -Naming $regionNaming -Environment 'sandbox' -Current $current -PrimaryRegion 'northeurope'
+
+        $config.aiRegion | Should -Be 'swedencentral'
+        $config.searchRegion | Should -Be 'swedencentral'
+    }
+
+    It 'takes new AI and Search regions when given' {
+        $config = Get-RegionConfig -Naming $regionNaming -Environment 'sandbox' -Current $current -PrimaryRegion 'northeurope' -AiRegion 'westeurope' -SearchRegion 'northeurope'
+
+        $config.aiRegion | Should -Be 'westeurope'
+        $config.searchRegion | Should -Be 'northeurope'
+    }
+
+    It 'refuses a primary region without a code' {
+        $call = { Get-RegionConfig -Naming $regionNaming -Environment 'sandbox' -Current $current -PrimaryRegion 'francecentral' }
+
+        $call | Should -Throw "*Region 'francecentral'*"
     }
 }
 
