@@ -1,0 +1,14 @@
+principalKey,scopeKey,roleDefinition,environments,justification
+orchestrator-mi,search,Search Index Data Reader,*,Runtime retrieval
+orchestrator-mi,foundry,Cognitive Services OpenAI User,*,Query embeddings and chat
+orchestrator-mi,audit-container,Storage Blob Data Contributor,*,Write audit events
+orchestrator-mi,registry,AcrPull,*,Pull image
+orchestrator-mi,storage-account,Storage Blob Delegator,*,Sign short-lived source links
+orchestrator-mi,sources-container,Storage Blob Data Reader,*,Read published sources for links
+orchestrator-mi,key-vault,Key Vault Secrets User,*,Read the bot client secret
+builder,key-vault,Key Vault Secrets Officer,sandbox,Store and rotate the bot client secret
+builder,search,Search Service Contributor,sandbox,Create and update index schema (local corpus build)
+builder,search,Search Index Data Contributor,sandbox,Load documents and run local test queries
+builder,foundry,Cognitive Services OpenAI User,sandbox,Local embeddings and chat
+builder,audit-container,Storage Blob Data Reader,sandbox,Read audit lines
+builder,sources-container,Storage Blob Data Contributor,sandbox,Publish source documents

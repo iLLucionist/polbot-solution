@@ -1,0 +1,20 @@
+{
+  "analyzers": {
+    "core": {
+      "enabled": true,
+      "rules": {
+        "outputs-should-not-contain-secrets": { "level": "error" },
+        "secure-secrets-in-params": { "level": "error" },
+        "secure-parameter-default": { "level": "error" },
+        "use-secure-value-for-secure-inputs": { "level": "error" },
+        "no-hardcoded-env-urls": { "level": "error" },
+        "no-hardcoded-location": { "level": "warning" },
+        "use-description-params": { "level": "warning" },
+        "use-description-outputs": { "level": "warning" },
+        "use-description-types": { "level": "warning" },
+        "use-description-type-properties": { "level": "warning" },
+        "use-user-defined-types": { "level": "warning" }
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+# Application settings: the same in every environment, so they go into the image
+# (design §12.1, §17 "Configureerbaarheid in M0"). An environment variable of the
+# same name overrides a value, meant for local use only, never for Azure.
+
+# How the Teams adapter runs a turn: the outcome of the 15-second trial of C00
+# unit F (design §6, keuze 10).
+turnExecution: background
+
+# Who may ask, and through which channel (design §7.3, §12.1). Locally an
+# environment variable sets httpChatMode to dev and adds http to allowedChannels;
+# this file never does. "off" is quoted: YAML reads a bare off as false.
+authorizationMode: static
+httpChatMode: "off"
+allowedChannels:
+  - teams_personal
+
+# Limits of one turn.
+maxQuestionChars: 2000
+turnTimeoutSeconds: 90
+maxOutputTokens: 2000
+
+# Validity of a read link to a source (design §13.7).
+sourceLinkTtlHours: 24
+
+# Models: the recommended start values of design §17, "Aanbevolen modellen".
+# Deployment types are the SKU names Azure uses. C02 sets the models that have
+# quota now and the capacities, in thousands of tokens per minute (N-01).
+chatModel: gpt-6.1-terra
+chatModelVersion: "2026-10-26"
+chatDeploymentType: DataZoneStandard
+chatCapacity: null
+reasoningEffort: low
+embeddingModel: text-embedding-3-large
+embeddingModelVersion: "1"
+embeddingDeploymentType: DataZoneStandard
+embeddingCapacity: null
+embeddingDimensions: 3072
+
+# Retrieval: candidates from Search, chunks passed to the model, and at most this
+# many chunks per source (design §5.2). Dutch analyzer on content and title (design §13.4).
+searchCandidates: 30
+topK: 8
+maxChunksPerSource: 3
+searchAnalyzer: nl.microsoft
+
+# Chunking of the corpus tool: target size and overlap (design §13.4).
+chunkSizeTokens: 600
+chunkOverlapPercent: 10

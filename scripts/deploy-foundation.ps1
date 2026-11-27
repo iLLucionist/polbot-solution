@@ -33,8 +33,9 @@ if ($PSCmdlet.ShouldProcess($group, 'Create resource group if missing')) {
     Write-Output ($created ? "Created resource group $group in $($config['primaryRegion'])." : "Resource group $group exists.")
 }
 
-# Deploy foundation.bicep, or with -WhatIf show what it would change.
-$template = '--name', 'foundation', '--template-file', "$PSScriptRoot/../infra/foundation.bicep"
+# Deploy foundation.bicep through the parameter file of the environment, which names
+# the template (design §12.1), or with -WhatIf show what it would change.
+$template = '--name', 'foundation', '--parameters', "$PSScriptRoot/../infra/environments/$Environment.foundation.bicepparam"
 if ($PSCmdlet.ShouldProcess($group, 'Deploy foundation.bicep')) {
     $deployment = Invoke-Az -Arguments (@('deployment', 'group', 'create') + $target + $template)
     Write-Output "Deployed foundation.bicep: $($deployment.properties.provisioningState)."

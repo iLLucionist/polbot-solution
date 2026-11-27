@@ -42,9 +42,12 @@ if ($PSCmdlet.ShouldProcess("$registry/$image", 'Build image')) {
     Write-Output "Built $image in ${registry}: $($run.status)."
 }
 
-# Deploy app.bicep with that image, or with -WhatIf show what it would change.
+# Deploy app.bicep with that image, or with -WhatIf show what it would change. The
+# parameter file of the environment names the template and reads the tag from
+# IMAGE_TAG (design §12.1).
+$env:IMAGE_TAG = $ImageTag
 $target = '--resource-group', $group, '--subscription', $subscription
-$template = '--name', 'app', '--template-file', "$root/infra/app.bicep", '--parameters', "imageTag=$ImageTag"
+$template = '--name', 'app', '--parameters', "$root/infra/environments/$Environment.app.bicepparam"
 if ($PSCmdlet.ShouldProcess($group, 'Deploy app.bicep')) {
     $deployment = Invoke-Az -Arguments (@('deployment', 'group', 'create') + $target + $template)
     Write-Output "Deployed app.bicep: $($deployment.properties.provisioningState)."

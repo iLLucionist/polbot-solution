@@ -21,6 +21,13 @@ Na `switch-region.ps1` veranderen de namen; de actuele staan in
 
 ## Lokaal: de code (seconden, geen Docker)
 - `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`.
+  `uv run pytest -m integration` draait alleen de tests tegen de echte sandbox (niet standaard).
+- Bicep: `az bicep build --file infra/foundation.bicep` en `az bicep lint --file infra/foundation.bicep`, net zo voor
+  `infra/app.bicep` en de modules; de linterregels staan in `infra/bicepconfig.json`. Een parameterbestand:
+  `IMAGE_TAG=<tag> az bicep build-params --file infra/environments/sandbox.app.bicepparam --stdout`.
+- PowerShell: `pwsh -c 'Invoke-ScriptAnalyzer -Path scripts -Recurse -Settings ./PSScriptAnalyzerSettings.psd1'`, en
+  hetzelfde met `-Path tests/scripts` (`-Path` neemt één pad); geen uitvoer is schoon.
+  Tests: `pwsh -c 'Invoke-Pester -Path tests/scripts'`.
 - `uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`
   start de app; `curl -s localhost:8000/health/live` geeft `{"status":"ok"}`.
 
@@ -49,6 +56,9 @@ Na `switch-region.ps1` veranderen de namen; de actuele staan in
   build een nieuwe tag mee: met dezelfde tag maakt de Container App geen nieuwe revisie.
 - `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox -WhatIf`, daarna zonder `-WhatIf`.
 - `pwsh ./scripts/deploy-app.ps1 -Environment sandbox -ImageTag <tag> -WhatIf`, daarna zonder `-WhatIf`.
+- Beide scripts rollen uit via het parameterbestand van de omgeving (`infra/environments/sandbox.{foundation,app}.bicepparam`,
+  sinds C01 eenheid A); dat kiest de omgeving, en dat van `app.bicep` leest de tag uit `IMAGE_TAG`, die `deploy-app.ps1` zet.
+- Tag van de draaiende image: `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query "properties.template.containers[0].image" -o tsv`.
 - `az deployment group show --name foundation --resource-group rg-polbot-poc-neu-01 --query properties.outputs`
   toont de outputs van de foundation: `registryName` en `keyVaultName`.
 - De what-if van `app.bicep` zonder wijziging eindigt met `no changes that what-if can see`, met drie regels

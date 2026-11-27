@@ -1,13 +1,21 @@
-// Foundation of the sandbox environment, first version (design §12.4, §17 step 0):
+// Foundation of one environment, first version (design §12.4, §17 step 0):
 // registry, identity, Log Analytics, Container Apps environment and Key Vault.
 // Specific: reads config, computes names and composes the generic modules.
-// C01 adds the other environments, C02 the data plane and the roles from the CSV.
+// C02 adds the data plane and the roles from the CSV.
 
 import { resourceName, compactName } from 'modules/naming.bicep'
 import { roleDefinitionIds } from 'modules/rbac.bicep'
 
-var environment = 'sandbox'
-var config = loadYamlContent('../config/environments/sandbox.yaml')
+@description('Environment to deploy: a key of environments below, such as sandbox.')
+param environment string
+
+// All environment files in one object: the path in loadYamlContent() must be fixed
+// at compile time, so the parameter picks the key (design §12.1). A new environment
+// is one line here and one in app.bicep.
+var environments = {
+  sandbox: loadYamlContent('../config/environments/sandbox.yaml')
+}
+var config = environments[environment]
 var location = config.primaryRegion
 
 // Six characters: the full thirteen do not fit in a Key Vault name (design §12.2).
@@ -16,9 +24,6 @@ var suffix = take(uniqueString(resourceGroup().id), 6)
 // Computed once: the module and the output of each both use it.
 var registryName = compactName('containerRegistry', environment, location, suffix)
 var keyVaultName = compactName('keyVault', environment, location, suffix)
-
-// Log retention of the workspace; C01 moves it to config as appLogRetentionDays.
-var logRetentionDays = 30
 
 // The identity the orchestrator runs as and pulls its image with.
 module identity 'modules/identity.bicep' = {
@@ -51,7 +56,7 @@ module monitoring 'modules/monitoring.bicep' = {
   params: {
     name: resourceName('logAnalytics', '', environment, location)
     location: location
-    retentionInDays: logRetentionDays
+    retentionInDays: config.appLogRetentionDays
   }
 }
 

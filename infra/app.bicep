@@ -1,4 +1,4 @@
-// Application of the sandbox environment, first version (design §12.4, §17 step 0):
+// Application of one environment, first version (design §12.4, §17 step 0):
 // the Container App, and once botClientId is in the config the bot credentials and
 // the bot registration with its endpoint.
 // Specific: reads config, finds the foundation by name and composes the generic
@@ -6,17 +6,17 @@
 
 import { resourceName, compactName } from 'modules/naming.bicep'
 
+@description('Environment to deploy: a key of environments below, such as sandbox.')
+param environment string
+
 @description('Tag of the orchestrator image in the registry.')
 param imageTag string
 
-@description('CPU cores of the container, as text; C01 moves this to config.')
-param cpu string = '0.25'
-
-@description('Memory of the container; C01 moves this to config.')
-param memory string = '0.5Gi'
-
-var environment = 'sandbox'
-var config = loadYamlContent('../config/environments/sandbox.yaml')
+// All environment files in one object, as in foundation.bicep (design §12.1).
+var environments = {
+  sandbox: loadYamlContent('../config/environments/sandbox.yaml')
+}
+var config = environments[environment]
 var location = config.primaryRegion
 var suffix = take(uniqueString(resourceGroup().id), 6)
 
@@ -25,7 +25,7 @@ var port = 8000
 
 // The bot secret stays in Key Vault under one fixed name; the app gets its address,
 // without a version, and never the value (design §4.1, §12.4).
-// az.environment(): the variable environment above hides the function.
+// az.environment(): the parameter environment above hides the function.
 var botSecretName = loadYamlContent('../config/naming.yaml').secretNames.botClientSecret
 var keyVaultName = compactName('keyVault', environment, location, suffix)
 var botSecretUrl = 'https://${keyVaultName}${az.environment().suffixes.keyvaultDns}/secrets/${botSecretName}'
@@ -56,8 +56,8 @@ resource containerAppsEnvironment 'Microsoft.App/managedEnvironments@2026-07-01'
   name: resourceName('containerAppsEnvironment', '', environment, location)
 }
 
-// The orchestrator, on exactly one replica: de-duplication and the per-conversation
-// lock rely on it (design §6, keuze 10).
+// The orchestrator. M0 runs exactly one replica: de-duplication and the
+// per-conversation lock rely on it (design §6, keuze 10).
 module containerApp 'modules/container-app.bicep' = {
   name: 'containerApp'
   params: {
@@ -71,12 +71,12 @@ module containerApp 'modules/container-app.bicep' = {
     port: port
     livenessPath: '/health/live'
     readinessPath: '/health/ready'
-    cpu: cpu
-    memory: memory
+    cpu: config.cpu
+    memory: config.memory
     keyVaultSecrets: hasBot ? botSecrets : []
     environmentVariables: hasBot ? botEnvironmentVariables : []
-    minReplicas: 1
-    maxReplicas: 1
+    minReplicas: config.minReplicas
+    maxReplicas: config.maxReplicas
   }
 }
 
