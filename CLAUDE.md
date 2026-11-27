@@ -7,68 +7,15 @@ the sibling repository `~/Projects/polbot-design` (from here:
 it is not in Git.
 
 Read `../polbot-design/CLAUDE.md` first. It holds the language rules, where
-the design, the backlog and the notes are, and the rule that the design is the
-source of truth. All of it applies here. The line below imports that file.
+the design, the backlog and the notes are, the rule that the design is the
+source of truth, and the working rules. All of it applies here. The line
+below imports that file.
 
 @../polbot-design/CLAUDE.md
 
-The sections below are the rules for code. This is their only copy.
-
-## Working in units
-
-The builder reviews everything by hand. Work in units and stop after each one.
-
-- A unit is a coherent change the builder can review in one sitting: usually
-  one to four tasks of a PBI that belong together, such as one module with its
-  tests, or one script with the config it reads. Judge the size yourself. Never
-  more than one PBI; smaller when the change is risky or touches security.
-- At the end of a unit, stop. Do not start the next one. Present:
-  1. what changed, as a list of files;
-  2. how to check it: the commands to run and what to look at;
-  3. what was tested, what was only compiled or designed, what could not be tested;
-  4. open questions and anything that deviates from the design;
-  5. the order in which to read the files, one sentence per new function, and
-     the part you are least sure of.
-- Where a unit says *Plan first*: before writing code, present the functions
-  with their signatures and one sentence each, and wait for the builder's go.
-- Before approval, run only what changes nothing outside the working tree:
-  build, lint, unit and contract tests, and read-only queries (`what-if`,
-  `az ... show` or `list`). Do not deploy, build an image in Azure, write to
-  Key Vault, change anything in Teams or Entra, or rebuild the index.
-- A `what-if` that needs something deployed earlier in the same unit is the
-  first command after approval: the builder runs it, reads it and only then
-  deploys.
-- Model calls and integration tests cost money: run them only on the builder's go.
-- Wait for the builder's go. Commit only after approval, one commit per unit.
-  The message is one imperative line in English that starts with the PBI and
-  unit: `M0-C04 B: add input check and security filter`.
-- After approval, commit first, then tell the builder how to run it: the exact
-  commands in order, what each one changes, the result to expect and how to
-  undo it. The builder runs them on the committed tree, or tells you to: the
-  image tag is the commit, and a dirty tree always builds a new image. A proof
-  that needs a deployment is ticked only after that run. A fault found in that
-  run is fixed in a second commit of the same unit.
-- Work on `main`: no feature branches and no pull requests in M0. The review
-  is the builder reading the uncommitted diff. Two exceptions: a second
-  session that runs in parallel works in its own worktree on a short branch,
-  which goes onto `main` after each approved unit; a trial that may be thrown
-  away can live on a throwaway branch.
-- Commit messages carry no AI attribution: no `Co-Authored-By` trailer, no
-  "Generated with" line, no mention of Claude. The same goes for pull request
-  descriptions.
-- Every **STOP** in a PBI is also a stop, whatever the size of the unit.
-- Check the model at the start of every unit, before doing anything else.
-  Each PBI names a model in its front matter (`model: opus` or `model: fable`);
-  a unit overrides it with a line `*Model: fable.*` under its heading. Compare
-  it with the model this session runs on. If they differ, say so in one line
-  ("this unit asks for Fable, this session runs on Opus: switch, or tell me to
-  go on") and wait. Never skip the check and never go on silently. Effort is
-  high on both.
-- Advise a switch to Fable, also in the middle of a unit, when the same problem
-  has resisted two attempts, or when Azure, Teams or an SDK behaves differently
-  from what the design says. Changes to the solution design itself are made on
-  Fable. When the hard part is done, say that the builder can switch back.
-- Blocked on rights, quota or a tenant setting: stop and report. Do not build around it.
+That file also holds "Working in units": how to work, stop for review,
+commit and deploy. The sections below are the rules for code and tests. This
+is their only copy.
 
 ## Code conventions
 
