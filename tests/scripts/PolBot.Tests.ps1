@@ -29,14 +29,6 @@ Describe 'Invoke-Az' {
         $result.location | Should -Be 'westeurope'
     }
 
-    It 'returns the text as printed and asks for no output format with -Text' {
-        Mock az { $global:LASTEXITCODE = 0; "az $($args -join ' ')" } -ModuleName PolBot
-
-        $result = Invoke-Az -Text -Arguments 'deployment', 'group', 'what-if'
-
-        $result | Should -Be 'az deployment group what-if --only-show-errors'
-    }
-
     It 'returns nothing for a command that prints nothing' {
         Mock az { $global:LASTEXITCODE = 0 } -ModuleName PolBot
 
@@ -91,5 +83,147 @@ Describe 'Get-EnvironmentConfig' {
         $call = { Get-EnvironmentConfig -Environment 'no-such-environment' }
 
         $call | Should -Throw -ExpectedMessage '*run scripts/init-environment.ps1 first*'
+    }
+}
+
+Describe 'Get-ResourceType' {
+    It 'gives namespace and type of a top-level resource' {
+        $type = Get-ResourceType -Name 'Microsoft.KeyVault/vaults/kv-x'
+
+        $type | Should -Be 'Microsoft.KeyVault/vaults'
+    }
+
+    It 'gives the full type of a nested resource' {
+        $type = Get-ResourceType -Name 'Microsoft.Storage/storageAccounts/st-x/blobServices/default'
+
+        $type | Should -Be 'Microsoft.Storage/storageAccounts/blobServices'
+    }
+}
+
+Describe 'Get-WhatIfSummary' {
+    BeforeAll {
+        $script:group = '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-x/providers'
+        $script:knownNoise = @{ 'Microsoft.App/managedEnvironments' = @('properties.publicNetworkAccess') }
+        $script:environment = "$group/Microsoft.App/managedEnvironments/cae-x"
+    }
+
+    It 'counts a resource to create as a change' {
+        $changes = @([pscustomobject]@{ changeType = 'Create'; resourceId = "$group/Microsoft.KeyVault/vaults/kv-x"; delta = $null })
+
+        $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise
+
+        $summary.Changes | Should -Be @('Create Microsoft.KeyVault/vaults/kv-x')
+        $summary.Unknown | Should -BeNullOrEmpty
+        $summary.Ignored | Should -BeNullOrEmpty
+    }
+
+    It 'leaves out a resource without changes' {
+        $changes = @([pscustomobject]@{ changeType = 'NoChange'; resourceId = "$group/Microsoft.KeyVault/vaults/kv-x"; delta = $null })
+
+        $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise
+
+        $summary.Changes | Should -BeNullOrEmpty
+        $summary.Ignored | Should -BeNullOrEmpty
+    }
+
+    It 'ignores a deleted property that is on the list of known noise' {
+        $delta = [pscustomobject]@{ path = 'properties.publicNetworkAccess'; propertyChangeType = 'Delete'; before = 'Enabled'; after = $null }
+        $changes = @([pscustomobject]@{ changeType = 'Modify'; resourceId = $environment; delta = @($delta) })
+
+        $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise
+
+        $summary.Changes | Should -BeNullOrEmpty
+        $summary.Ignored | Should -Be @('Modify Microsoft.App/managedEnvironments/cae-x properties.publicNetworkAccess: filled in by Azure, not set by the template')
+    }
+
+    It 'counts a deleted property that is not on the list as a change' {
+        $delta = [pscustomobject]@{ path = 'properties.zoneRedundant'; propertyChangeType = 'Delete'; before = $true; after = $null }
+        $changes = @([pscustomobject]@{ changeType = 'Modify'; resourceId = $environment; delta = @($delta) })
+
+        $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise
+
+        $summary.Changes | Should -Be @('Modify Microsoft.App/managedEnvironments/cae-x properties.zoneRedundant: true -> null')
+        $summary.Ignored | Should -BeNullOrEmpty
+    }
+
+    It 'marks a value known only during the deployment as not evaluable' {
+        $delta = [pscustomobject]@{ path = 'properties.customerId'; propertyChangeType = 'Modify'; before = 'abc'; after = "[reference('x').customerId]" }
+        $changes = @([pscustomobject]@{ changeType = 'Modify'; resourceId = $environment; delta = @($delta) })
+
+        $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise
+
+        $summary.Changes | Should -BeNullOrEmpty
+        $summary.Unknown | Should -Be @('Modify Microsoft.App/managedEnvironments/cae-x properties.customerId: what-if cannot evaluate this value before the deployment')
+    }
+
+    It 'shows a property the template changes, with its old and new value' {
+        $delta = [pscustomobject]@{ path = 'properties.retentionInDays'; propertyChangeType = 'Modify'; before = 30; after = 60 }
+        $changes = @([pscustomobject]@{ changeType = 'Modify'; resourceId = "$group/Microsoft.OperationalInsights/workspaces/log-x"; delta = @($delta) })
+
+        $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise
+
+        $summary.Changes | Should -Be @('Modify Microsoft.OperationalInsights/workspaces/log-x properties.retentionInDays: 30 -> 60')
+    }
+
+    It 'marks a role assignment whose name depends on the deployment as not evaluable' {
+        $id = "[extensionResourceId('$group/Microsoft.KeyVault/vaults/kv-x', 'Microsoft.Authorization/roleAssignments', guid('x'))]"
+        $changes = @([pscustomobject]@{ changeType = 'Unsupported'; resourceId = $id; delta = $null })
+
+        $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise
+
+        $summary.Changes | Should -BeNullOrEmpty
+        $summary.Unknown | Should -Be @('Role assignment on kv-x: what-if cannot evaluate its name before the deployment')
+    }
+
+    It 'shows an unsupported change that is not a role assignment' {
+        $changes = @([pscustomobject]@{ changeType = 'Unsupported'; resourceId = "$group/Microsoft.Search/searchServices/srch-x"; delta = $null })
+
+        $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise
+
+        $summary.Changes | Should -Be @('Unsupported Microsoft.Search/searchServices/srch-x')
+    }
+
+    It 'gives its lines also when the script runs with -WhatIf' {
+        $changes = @([pscustomobject]@{ changeType = 'Create'; resourceId = "$group/Microsoft.KeyVault/vaults/kv-x"; delta = $null })
+        $global:WhatIfPreference = $true
+
+        try { $summary = Get-WhatIfSummary -Changes $changes -KnownNoise $knownNoise }
+        finally { $global:WhatIfPreference = $false }
+
+        $summary.Changes | Should -Be @('Create Microsoft.KeyVault/vaults/kv-x')
+    }
+
+    It 'gives no lines for an empty what-if' {
+        $summary = Get-WhatIfSummary -Changes @() -KnownNoise $knownNoise
+
+        $summary.Changes | Should -BeNullOrEmpty
+        $summary.Unknown | Should -BeNullOrEmpty
+        $summary.Ignored | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Format-WhatIfVerdict' {
+    It 'counts the changes when there are any' {
+        $summary = [pscustomobject]@{ Changes = @('a', 'b'); Unknown = @(); Ignored = @() }
+
+        $verdict = Format-WhatIfVerdict -Template 'foundation.bicep' -Summary $summary
+
+        $verdict | Should -Be 'foundation.bicep: 2 change(s).'
+    }
+
+    It 'says no changes when nothing changes and nothing is unknown' {
+        $summary = [pscustomobject]@{ Changes = @(); Unknown = @(); Ignored = @() }
+
+        $verdict = Format-WhatIfVerdict -Template 'foundation.bicep' -Summary $summary
+
+        $verdict | Should -Be 'foundation.bicep: no changes.'
+    }
+
+    It 'promises only what what-if can see when lines are unknown' {
+        $summary = [pscustomobject]@{ Changes = @(); Unknown = @('a', 'b', 'c'); Ignored = @('d') }
+
+        $verdict = Format-WhatIfVerdict -Template 'foundation.bicep' -Summary $summary
+
+        $verdict | Should -Be 'foundation.bicep: no changes that what-if can see; 3 line(s) what-if cannot evaluate, decided by the deployment; 1 known noise line(s) ignored (config/whatif-noise.yaml).'
     }
 }

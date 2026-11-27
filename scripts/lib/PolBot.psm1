@@ -25,21 +25,17 @@ function Invoke-Az {
     Runs one az command and returns its JSON output as objects. The only function that calls az.
     .PARAMETER Arguments
     The az arguments, without "az" and without an output format.
-    .PARAMETER Text
-    Return the output lines as az prints them, for commands that print text for a
-    reader, such as what-if.
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)] [string[]] $Arguments,
-        [switch] $Text
+        [Parameter(Mandatory)] [string[]] $Arguments
     )
 
     # Run az; its exit code says whether it worked.
-    $format = $Text ? @() : @('--output', 'json')
-    $output = & az @Arguments @format --only-show-errors
-    # Text and empty output come back as they are; some commands, such as group delete, print nothing.
-    if ($LASTEXITCODE -eq 0) { return ($Text -or -not $output) ? $output : ($output | ConvertFrom-Json) }
+    $output = & az @Arguments --output json --only-show-errors
+
+    # Empty output comes back as it is; some commands, such as group delete, print nothing.
+    if ($LASTEXITCODE -eq 0) { return $output ? ($output | ConvertFrom-Json) : $output }
 
     throw "az $(Get-AzCommandName -Arguments $Arguments) failed with exit code $LASTEXITCODE."
 }
@@ -86,4 +82,155 @@ function Initialize-ResourceGroup {
     # Create it in the primary region.
     $null = Invoke-Az -Arguments (@('group', 'create') + $group + @('--location', $Config['primaryRegion']))
     return $true
+}
+
+function Get-ResourceType {
+    <#
+    .SYNOPSIS
+    Returns the resource type of a resource name, such as Microsoft.Storage/storageAccounts/blobServices.
+    .PARAMETER Name
+    The resource ID from its provider on, such as Microsoft.Storage/storageAccounts/st1/blobServices/default.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [string] $Name
+    )
+
+    # Namespace, then every other segment: the type names between the resource names.
+    $parts = $Name -split '/'
+    $types = for ($i = 1; $i -lt $parts.Count; $i += 2) { $parts[$i] }
+    return (@($parts[0]) + $types) -join '/'
+}
+
+function Get-DeltaKind {
+    <#
+    .SYNOPSIS
+    Returns how to read one property change of a what-if: change, unknown or noise, with the reason.
+    .PARAMETER Delta
+    One entry of the delta of a change, as az deployment group what-if returns it.
+    .PARAMETER KnownPaths
+    Property paths of this resource type that Azure fills in and the templates do not set.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)] [object] $Delta,
+        [string[]] $KnownPaths
+    )
+
+    # A property Azure fills in that the template does not set, on the reviewed list.
+    if ($Delta.propertyChangeType -eq 'Delete' -and $Delta.path -in $KnownPaths) {
+        return [pscustomobject]@{ Kind = 'noise'; Reason = 'filled in by Azure, not set by the template' }
+    }
+    if ($Delta.propertyChangeType -eq 'NoEffect') { return [pscustomobject]@{ Kind = 'noise'; Reason = 'no effect' } }
+
+    # A value what-if cannot work out beforehand, such as a reference(): the deployment decides.
+    if ($Delta.after -is [string] -and $Delta.after.StartsWith('[')) {
+        return [pscustomobject]@{ Kind = 'unknown'; Reason = 'what-if cannot evaluate this value before the deployment' }
+    }
+
+    # Anything else is a change, also a deleted property that is not on the list.
+    $values = '{0} -> {1}' -f (ConvertTo-Json $Delta.before -Compress -Depth 10), (ConvertTo-Json $Delta.after -Compress -Depth 10)
+    return [pscustomobject]@{ Kind = 'change'; Reason = $values }
+}
+
+function ConvertTo-WhatIfLine {
+    <#
+    .SYNOPSIS
+    Returns the lines of one what-if change, each marked as change, unknown or noise.
+    .DESCRIPTION
+    An unchanged resource gives no line. Anything this function does not recognise
+    is a change, so nothing new is hidden.
+    .PARAMETER Change
+    One entry of the changes of az deployment group what-if.
+    .PARAMETER KnownNoise
+    Property paths Azure fills in, by resource type (config/whatif-noise.yaml).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Change,
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $KnownNoise
+    )
+
+    # Nothing changes, or what-if leaves the resource out on purpose.
+    if ($Change.changeType -in 'NoChange', 'Ignore') { return }
+    $name = $Change.resourceId -replace '^.*/resourceGroups/[^/]+/providers/', ''
+
+    # A role assignment named after a principal ID that exists only during the deployment (design §12.2).
+    if ($Change.changeType -eq 'Unsupported' -and $Change.resourceId -match "([^/']+)', 'Microsoft.Authorization/roleAssignments'") {
+        return [pscustomobject]@{ Kind = 'unknown'; Line = "Role assignment on $($Matches[1]): what-if cannot evaluate its name before the deployment" }
+    }
+
+    # A changed resource: each property change gets its own kind.
+    if ($Change.changeType -eq 'Modify') {
+        $knownPaths = @($KnownNoise[(Get-ResourceType -Name $name)])
+        $lines = foreach ($delta in $Change.delta) {
+            $kind = Get-DeltaKind -Delta $delta -KnownPaths $knownPaths
+            [pscustomobject]@{ Kind = $kind.Kind; Line = "Modify $name $($delta.path): $($kind.Reason)" }
+        }
+        return $lines
+    }
+
+    # Anything else is a change: Create, Delete, Deploy, or an Unsupported this function does not know.
+    return [pscustomobject]@{ Kind = 'change'; Line = "$($Change.changeType) $name" }
+}
+
+function Get-WhatIfSummary {
+    <#
+    .SYNOPSIS
+    Splits the changes of a what-if into changes, lines it cannot evaluate, and known noise.
+    .PARAMETER Changes
+    The changes of az deployment group what-if --no-pretty-print.
+    .PARAMETER KnownNoise
+    Property paths Azure fills in, by resource type (config/whatif-noise.yaml).
+    .OUTPUTS
+    An object with Changes, Unknown and Ignored, each a list of lines. No Changes
+    means what-if sees nothing change; the Unknown lines are decided by the deployment.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Changes,
+        [Parameter(Mandatory)] [System.Collections.IDictionary] $KnownNoise
+    )
+
+    # Select-Object, not ForEach-Object: under a script's -WhatIf, ForEach-Object skips reading the property.
+    $lines = foreach ($change in $Changes) { ConvertTo-WhatIfLine -Change $change -KnownNoise $KnownNoise }
+    return [pscustomobject]@{
+        Changes = @($lines | Where-Object Kind -EQ 'change' | Select-Object -ExpandProperty Line)
+        Unknown = @($lines | Where-Object Kind -EQ 'unknown' | Select-Object -ExpandProperty Line)
+        Ignored = @($lines | Where-Object Kind -EQ 'noise' | Select-Object -ExpandProperty Line)
+    }
+}
+
+function Format-WhatIfVerdict {
+    <#
+    .SYNOPSIS
+    Returns the one-line verdict of a what-if summary, naming each group that has lines.
+    .DESCRIPTION
+    With lines what-if cannot evaluate, "no changes" becomes "no changes that what-if
+    can see": the deployment decides those lines, so the verdict promises no more.
+    .PARAMETER Template
+    The Bicep file the what-if is for, such as foundation.bicep.
+    .PARAMETER Summary
+    The result of Get-WhatIfSummary.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)] [string] $Template,
+        [Parameter(Mandatory)] [pscustomobject] $Summary
+    )
+
+    # What changes for sure, or how far what-if can vouch for no change.
+    $verdict = if ($Summary.Changes.Count) { "$($Summary.Changes.Count) change(s)" }
+    elseif ($Summary.Unknown.Count) { 'no changes that what-if can see' }
+    else { 'no changes' }
+
+    # Then the lines the deployment decides and the known noise, when there are any.
+    $parts = @("${Template}: $verdict")
+    if ($Summary.Unknown.Count) { $parts += "$($Summary.Unknown.Count) line(s) what-if cannot evaluate, decided by the deployment" }
+    if ($Summary.Ignored.Count) { $parts += "$($Summary.Ignored.Count) known noise line(s) ignored (config/whatif-noise.yaml)" }
+    return ($parts -join '; ') + '.'
 }

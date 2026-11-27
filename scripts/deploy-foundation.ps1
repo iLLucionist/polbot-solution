@@ -6,7 +6,9 @@ Rolls out the foundation of one environment (design §12.4).
 .DESCRIPTION
 First version (C00, N-06): creates the resource group when it is missing, then
 deploys infra/foundation.bicep. With -WhatIf it changes nothing and shows what
-foundation.bicep would change. C01 adds the roles from the CSV and the outputs.
+foundation.bicep would change: changes, lines what-if cannot evaluate, and known
+noise from config/whatif-noise.yaml, with one verdict at the end.
+C01 adds the roles from the CSV and the outputs.
 .PARAMETER Environment
 The environment key, for example sandbox.
 #>
@@ -38,5 +40,14 @@ if ($PSCmdlet.ShouldProcess($group, 'Deploy foundation.bicep')) {
     Write-Output "Deployed foundation.bicep: $($deployment.properties.provisioningState)."
 }
 else {
-    Invoke-Az -Text -Arguments (@('deployment', 'group', 'what-if') + $target + $template)
+    # Split the what-if into changes, what it cannot evaluate and known noise (design §12.4).
+    $knownNoise = Get-Content "$PSScriptRoot/../config/whatif-noise.yaml" -Raw | ConvertFrom-Yaml
+    $whatIf = Invoke-Az -Arguments (@('deployment', 'group', 'what-if', '--no-pretty-print') + $target + $template)
+    $summary = Get-WhatIfSummary -Changes $whatIf.changes -KnownNoise $knownNoise
+
+    # Show each line, then one verdict that promises no more than what-if knows.
+    $summary.Changes | ForEach-Object { "  change   $_" }
+    $summary.Unknown | ForEach-Object { "  unknown  $_" }
+    $summary.Ignored | ForEach-Object { "  ignored  $_" }
+    Write-Output (Format-WhatIfVerdict -Template 'foundation.bicep' -Summary $summary)
 }

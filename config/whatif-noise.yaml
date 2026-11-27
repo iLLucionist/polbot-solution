@@ -1,0 +1,17 @@
+# Known what-if noise (design §12.4): properties Azure fills in itself that the
+# templates do not set. what-if shows them as deleted; deploy-foundation.ps1 lists
+# them as ignored. A deleted property that is not on this list counts as a change.
+# Add a path only after checking that Azure sets it and the template does not.
+# Recorded on 2026-11-27 from the second what-if of foundation.bicep.
+Microsoft.App/managedEnvironments:
+  - properties.environmentMode
+  - properties.peerAuthentication
+  - properties.peerTrafficConfiguration
+  - properties.publicNetworkAccess
+Microsoft.ContainerRegistry/registries:
+  - properties.dataEndpointEnabled
+  - properties.encryption
+  - properties.networkRuleBypassAllowedForTasks
+  - properties.roleAssignmentMode
+Microsoft.ManagedIdentity/userAssignedIdentities:
+  - properties
