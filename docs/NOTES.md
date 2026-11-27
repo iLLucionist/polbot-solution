@@ -214,6 +214,12 @@ alles loopt via Entra-rollen uit `config/rbac/assignments.csv`.
 - Quotum in Sweden Central: ``az cognitiveservices usage list -l swedencentral --query "[?limit > `0`].{quota:name.value, limit:limit, used:currentValue}" -o table``.
 - Rollen van de orchestrator, ook die op een resource: `az role assignment list --all --assignee <principalId van id-polbot-orchestrator-poc-neu-01> --query "[].{rol:roleDefinitionName, scope:scope}" -o table`.
   Zonder `--all` ontbreken de rollen op een resource.
+- Agent 365-logging staat uit (`a365LoggingEnabled: false` in `foundry.bicep`, besluit van 27 november 2026).
+  `az cognitiveservices account show` geeft voor die eigenschap `null` (een oudere API-versie); zo zie je haar wel:
+  `az rest --method get --url "https://management.azure.com/subscriptions/<subscriptionId>/resourceGroups/rg-polbot-poc-neu-01/providers/Microsoft.CognitiveServices/accounts/aif-polbot-poc-swc-01?api-version=2026-09-01" --query "{logging:properties.a365LoggingEnabled, status:properties.a365Status}"`
+  geeft `false` en `Disabled`.
+- Een mislukte uitrol van de foundation laat de modules staan die wel lukten, maar de uitrol `foundation` heeft dan geen
+  outputs: `deploy-app.ps1` en `set-bot-secret.ps1` werken pas weer na een geslaagde run van `deploy-foundation.ps1`.
 - Search Basic kost ongeveer € 2,20 per dag zolang de service bestaat en kan niet worden gepauzeerd (design §16).
 
 ## Opruimen en terugdraaien
