@@ -117,6 +117,8 @@ uit de cao.
 | de bouwer | "Binnen welke termijn bevestigt het meldpunt een interne melding?" | 0,8 | 2,1 | 2,8 |
 
 De vijf klikken vormen één keten: iedere knop stond onder het antwoord op de vorige.
+Waar de bouwer klikte, in het browserpaneel of in Teams desktop, is niet vastgelegd;
+de tijden van die drie rijen zijn in de browserpagina gemeten.
 
 Teams in de browser toont minder knoppen dan het model vervolgvragen gaf. In de
 auditregels staan drie vervolgvragen bij tien van de elf beantwoorde demovragen en
@@ -137,13 +139,27 @@ auditregel legt de tekst van het model vast, niet het bericht naar Teams.
 - Vet in een antwoord (vraag 9) wordt als vet getoond, niet als sterretjes.
 - Iedere beurt heeft één auditregel met een `channel_message_id`: 18 beurten, 18 regels.
 
+## Controle in Teams desktop
+
+Gemeld door de bouwer op 28 november 2026, na de run in de browser.
+
+- **De bronlink.** Een klik op de link in een citatie downloadt het document; het
+  wordt niet in Teams of in een browservenster getoond. De leeslink werkt dus:
+  Teams neemt hem aan en het bestand komt aan. Een viewer is de wens van N-26.
+- **De vervolgknoppen.** Onder ieder antwoord stond hoogstens één knop, zoals in
+  de browser. Waarom Teams er één toont terwijl het model er meestal drie schrijft,
+  is niet uitgezocht.
+- **Welke beurten.** In de auditregels en in de applog staat na 21:46:54 UTC geen
+  nieuwe vraag, en iedere activiteit in de applog heeft haar auditregel. De vragen
+  van de bouwer zitten dus bij de beurten tot dat moment: de laatste drie
+  vervolgvragen in de tabel hierboven. Of die in Teams desktop of in het
+  browserpaneel zijn geklikt, is niet vastgelegd.
+
 ## Wat niet is getoetst
 
-- **Teams desktop.** Alles hierboven is Teams in de browser. Hoeveel vervolgknoppen
-  desktop toont, is niet bekend.
-- **Of de bronlink opent.** De link in de citatiekaart wijst naar het Storage-account.
-  De browser van de Claude-app blokkeerde het nieuwe venster, omdat de klik niet
-  van de bouwer kwam. De bouwer klikt één link, in Teams desktop.
+- **De tijden in Teams desktop.** Alle tijden hierboven zijn Teams in de browser.
+- **De bronlink vanuit de browser.** De browser van de Claude-app blokkeerde het
+  nieuwe venster, omdat de klik niet van de bouwer kwam.
 - **Vraag 1, statusupdate.** Niet gemeten.
 - **Vragen die niet zijn voorbereid.** Alles is gemeten op de dertien eigen vragen
   en de vervolgvragen die het model zelf voorstelde.
