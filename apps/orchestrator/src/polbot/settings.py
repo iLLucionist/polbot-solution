@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Literal, Self, cast
 
 import yaml
+from openai.types.shared import ReasoningEffort
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
 from pydantic.alias_generators import to_snake
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
@@ -66,8 +67,9 @@ class Settings(BaseSettings):
     max_output_tokens: PositiveInt
     source_link_ttl_hours: PositiveInt
 
-    # Model and retrieval (design §5.2, §17). reasoning_effort is sent only when set.
-    reasoning_effort: str | None = None
+    # Model and retrieval (design §5.2, §17). reasoning_effort is sent only when set; its
+    # values are those of the OpenAI SDK, though not every model takes every value (§5.3).
+    reasoning_effort: ReasoningEffort = None
     embedding_dimensions: PositiveInt
     search_candidates: PositiveInt
     top_k: PositiveInt

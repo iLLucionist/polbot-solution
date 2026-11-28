@@ -156,6 +156,11 @@ def test_reasoning_effort_is_none_when_not_configured(
     assert settings.reasoning_effort is None
 
 
+def test_unknown_reasoning_effort_refuses_start(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="reasoning_effort"):
+        make_settings(reasoning_effort="laag")
+
+
 def test_missing_user_text_refuses_start(make_settings: Callable[..., Settings]) -> None:
     with pytest.raises(ValidationError, match="footer"):
         make_settings(user_texts={"status": "Ik zoek…"})
