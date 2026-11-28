@@ -1,0 +1,4 @@
+# Ignored files that Claude Code copies into every worktree it creates (gitignore syntax).
+# The environment config is local and not in Git; a worktree gets a copy from the main
+# checkout when it is created, and the copy is not kept up to date (design §12.4).
+config/environments/*.yaml

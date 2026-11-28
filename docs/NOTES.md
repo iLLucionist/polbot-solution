@@ -25,6 +25,15 @@ plaatshouders. Een verse clone heeft het bestand niet, en zonder het bestand com
 haar bestand te kopiëren, niet door de registratie opnieuw te draaien: `register-bot.ps1` registreert
 een tweede bot zolang `botClientId` leeg is, en een nieuw bestand van `init-environment.ps1` heeft het leeg.
 
+Het bestand van de hoofdcheckout is het enige waarin scripts schrijven: draai `init-environment.ps1`,
+`register-bot.ps1` en `switch-region.ps1` daar. Elke andere plek heeft een kopie die niet wordt bijgehouden;
+maak haar opnieuw na een wijziging.
+- Een worktree die Claude Code aanmaakt, krijgt de kopie vanzelf, door de regel in `.worktreeinclude`.
+- Een worktree die je met de hand maakt (`git worktree add`): vanuit de root van die worktree, in `pwsh`,
+  `Copy-Item "$(Split-Path (git rev-parse --path-format=absolute --git-common-dir))/config/environments/sandbox.yaml" config/environments/`.
+- Alleen compileren, zonder omgeving: kopieer `config/environments/example.yaml` naar
+  `config/environments/sandbox.yaml`. Uitrollen kan daarmee niet.
+
 `switch-region.ps1` weigert te starten zolang de resourcegroep een Container App bevat:
 het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 
