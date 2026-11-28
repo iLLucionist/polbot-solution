@@ -28,10 +28,11 @@ TurnExecution = Literal["background", "inline"]
 
 
 class UserTexts(BaseModel):
-    """The Dutch texts a user sees, one per case of design §5.3 that needs its own text."""
+    """The Dutch texts a user sees: the welcome, and one per case of design §5.3 that needs one."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    welcome: str = Field(min_length=1)
     status: str = Field(min_length=1)
     footer: str = Field(min_length=1)
     insufficient_information: str = Field(min_length=1)
@@ -68,9 +69,11 @@ class Settings(BaseSettings):
     # How the Teams adapter runs a turn; the outcome of the 15-second trial of C00.
     turn_execution: TurnExecution
 
-    # Limits of one turn (design §5.6, §6 keuze 10) and the validity of a read link (§13.7).
+    # Limits of one turn (design §5.6, §6 keuze 10), of its final message (§5.2) and the
+    # validity of a read link (§13.7).
     max_question_chars: PositiveInt
     turn_timeout_seconds: PositiveInt
+    final_message_timeout_seconds: PositiveInt
     max_output_tokens: PositiveInt
     source_link_ttl_hours: PositiveInt
 

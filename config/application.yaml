@@ -17,6 +17,10 @@ allowedChannels:
 # Limits of one turn.
 maxQuestionChars: 2000
 turnTimeoutSeconds: 90
+# The final message has a limit of its own, outside turnTimeoutSeconds (design §5.2).
+# Longer than the 30 seconds the Teams SDK waits for the first chunk of a stream, so
+# that the plain message for a user who cannot stream still fits.
+finalMessageTimeoutSeconds: 45
 maxOutputTokens: 2000
 
 # Validity of a read link to a source (design §13.7).
@@ -58,7 +62,14 @@ chunkOverlapPercent: 10
 # Texts the user sees, in Dutch: content, not code (design §5.3, §5.4). One per case
 # that needs its own text; insufficientInformation serves both zero hits and the sentinel.
 # A status update is at most 1,000 characters in Teams (design §6, keuze 2).
+# welcome is sent once, when the app is installed (design §5.4 point 6).
 userTexts:
+  welcome: >-
+    Hallo, ik ben PolBot. Ik beantwoord vragen over de beleidsdocumenten. Mijn antwoorden
+    zijn gegenereerd door AI: de brontekst is leidend, dus controleer bij twijfel het
+    document zelf via de bron onder het antwoord. Ik beantwoord iedere vraag los van de
+    vorige; stel dus steeds een volledige vraag. Je vraag, het antwoord en wie de vraag
+    stelde worden vastgelegd.
   status: "Ik zoek in de beleidsdocumenten…"
   footer: "De brontekst is leidend; controleer bij twijfel het document zelf."
   insufficientInformation: "De beleidsdocumenten geven geen antwoord op deze vraag."

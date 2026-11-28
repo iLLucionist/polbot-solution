@@ -2,9 +2,11 @@ import asyncio
 import logging
 import re
 from collections.abc import Callable
-from datetime import timedelta
+from typing import cast
 
 import pytest
+from microsoft_teams.api import InstalledActivity
+from microsoft_teams.apps import ActivityContext
 from tests.chat_turn import (
     HITS,
     PRINCIPAL,
@@ -16,10 +18,22 @@ from tests.chat_turn import (
 )
 from tests.fakes.response_channel import FakeResponseChannel
 from tests.fakes.retriever import FakeRetriever
-from tests.teams_turn import MessageContext, context, make_adapter, message, settle
+from tests.teams_turn import (
+    FakeStream,
+    FakeStreamContext,
+    MessageContext,
+    context,
+    make_adapter,
+    message,
+    settle,
+)
 
-from polbot.channels.teams.adapter import create_message_handler, describe_activity
-from polbot.channels.teams.seen_activities import SeenActivities
+from polbot.channels.teams.adapter import (
+    create_install_handler,
+    create_message_handler,
+    describe_activity,
+)
+from polbot.channels.teams.seen_activities import REDELIVERY_WINDOW, SeenActivities
 from polbot.channels.teams.turns import wait_for_turns
 from polbot.settings import Settings
 
@@ -152,7 +166,7 @@ def test_error_outside_chat_service_is_logged_without_its_message_and_frees_the_
             make_service(make_settings(), fakes),
             channel_for,
             "background",
-            SeenActivities(ticking_clock(), timedelta(minutes=10)),
+            SeenActivities(ticking_clock(), REDELIVERY_WINDOW),
             {},
             tasks,
         )
@@ -174,3 +188,17 @@ def test_error_outside_chat_service_is_logged_without_its_message_and_frees_the_
     )
     assert QUESTION not in caplog.text
     assert only_event(fakes).outcome == "answered"
+
+
+def test_install_handler_sends_the_welcome_text_from_config(make_settings: MakeSettings) -> None:
+    settings = make_settings()
+    installed = FakeStreamContext(message(), FakeStream())
+    handler = create_install_handler(settings.user_texts.welcome)
+
+    async def install() -> None:
+        await handler(cast(ActivityContext[InstalledActivity], installed))
+
+    asyncio.run(install())
+
+    assert installed.sent == [settings.user_texts.welcome]
+    assert settings.user_texts.welcome.startswith("Hallo, ik ben PolBot.")

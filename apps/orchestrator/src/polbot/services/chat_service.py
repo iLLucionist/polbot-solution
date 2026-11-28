@@ -105,8 +105,8 @@ class ChatService:
             outcome = outcome_for(failure_reason(error, deadline.expired()))
             log_failure(turn.turn_id, outcome.reason, error)
 
-        # Send the one final message. It is outside the time limit: a send that the limit
-        # cut off halfway would leave unknown whether the message arrived.
+        # Send the one final message. It is outside the time limit of the steps and has
+        # a limit of its own, so a channel that hangs cannot hold the conversation.
         follow_ups = follow_up_questions(
             turn.answer,
             self.settings.max_follow_up_questions,
@@ -257,11 +257,14 @@ class ChatService:
         """Send the final message once and return the outcome of the turn after it.
 
         A delivery that fails makes the outcome `error` with reason `delivery_error`, whatever
-        it was; there is no second attempt (design §5.2).
+        it was; there is no second attempt (design §5.2). So does a delivery that takes longer
+        than `finalMessageTimeoutSeconds`: it is cut off, and whether the message arrived is
+        then unknown, so the turn keeps no message ID.
         """
         started = self.now()
         try:
-            receipt = await channel.send_final(final)
+            async with asyncio.timeout(self.settings.final_message_timeout_seconds):
+                receipt = await channel.send_final(final)
         except Exception as error:
             log_failure(turn.turn_id, "delivery_error", error)
             return outcome_for("delivery_error")

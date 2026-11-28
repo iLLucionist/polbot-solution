@@ -8,6 +8,9 @@ is answered once more, which M0 accepts.
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
+# How long an activity ID is remembered; Teams delivers again after about 15 seconds.
+REDELIVERY_WINDOW = timedelta(minutes=10)
+
 
 class SeenActivities:
     """Remembers the IDs of the activities that arrived within the window."""

@@ -231,3 +231,16 @@ def test_settings_read_turn_execution_from_application_yaml(
 def test_unknown_turn_execution_refuses_start(make_settings: Callable[..., Settings]) -> None:
     with pytest.raises(ValidationError, match="turn_execution"):
         make_settings(turn_execution="later")
+
+
+def test_settings_read_the_limit_on_the_final_message(
+    make_settings: Callable[..., Settings],
+) -> None:
+    assert make_settings().final_message_timeout_seconds == 45
+
+
+def test_limit_on_the_final_message_that_is_not_positive_refuses_start(
+    make_settings: Callable[..., Settings],
+) -> None:
+    with pytest.raises(ValidationError, match="final_message_timeout_seconds"):
+        make_settings(final_message_timeout_seconds=0)

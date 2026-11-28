@@ -9,7 +9,7 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI
-from microsoft_teams.api import ActivityBase, MessageActivity
+from microsoft_teams.api import ActivityBase, InstalledActivity, MessageActivity
 from microsoft_teams.apps import ActivityContext, App, FastAPIAdapter
 
 from polbot.channels.teams.principal import principal_of
@@ -23,6 +23,8 @@ from polbot.settings import TurnExecution
 logger = logging.getLogger(__name__)
 
 MessageContext = ActivityContext[MessageActivity]
+MessageHandler = Callable[[MessageContext], Awaitable[None]]
+InstallHandler = Callable[[ActivityContext[InstalledActivity]], Awaitable[None]]
 
 # Makes the `ResponseChannel` of one turn from the context of its message.
 ChannelFor = Callable[[MessageContext], ResponseChannel]
@@ -75,7 +77,7 @@ def create_message_handler(
     seen: SeenActivities,
     locks: dict[str, asyncio.Lock],
     tasks: set[asyncio.Task[None]],
-) -> Callable[[MessageContext], Awaitable[None]]:
+) -> MessageHandler:
     """Return the message handler: one turn per activity, one turn at a time per conversation.
 
     Args:
@@ -110,8 +112,18 @@ def create_message_handler(
     return on_message
 
 
-def create_teams_app(api: FastAPI) -> App:
-    """Build the Teams SDK app, mounted on the given FastAPI app, with a log line per activity.
+def create_install_handler(welcome: str) -> InstallHandler:
+    """Return the handler that welcomes a user who installs the app (design §5.4 point 6)."""
+
+    async def on_install(ctx: ActivityContext[InstalledActivity]) -> None:
+        """Send the welcome text to the chat the app was installed in."""
+        await ctx.send(welcome)
+
+    return on_install
+
+
+def create_teams_app(api: FastAPI, on_message: MessageHandler, on_install: InstallHandler) -> App:
+    """Build the Teams SDK app with its two handlers, mounted on the given FastAPI app.
 
     The SDK reads CLIENT_ID, CLIENT_SECRET and TENANT_ID from the environment. It
     registers POST /api/messages on `api` when `App.initialize()` runs.
@@ -119,6 +131,8 @@ def create_teams_app(api: FastAPI) -> App:
     # Mount on our own FastAPI app: one process, one port (design §4.1).
     teams_app = App(http_server_adapter=FastAPIAdapter(app=api))
 
-    # Log every activity before a handler sees it.
+    # Log every activity first; then a message starts a turn and an install is welcomed.
     teams_app.use(log_activity)
+    teams_app.on_message(on_message)
+    teams_app.on_install_add(on_install)
     return teams_app

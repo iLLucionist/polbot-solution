@@ -197,3 +197,18 @@ def test_only_an_answered_turn_has_follow_up_questions(
     final = only_final(turn.fakes)
     expected = FOLLOW_UPS if final.outcome == "answered" else ()
     assert final.follow_up_questions == expected
+
+
+def test_final_message_limit_gives_delivery_error(make_settings: MakeSettings) -> None:
+    settings = make_settings(final_message_timeout_seconds=1)
+    fakes = Fakes(channel=FakeResponseChannel(hangs_on=frozenset({"send_final"})))
+
+    run_turn(settings, fakes)
+
+    event = only_event(fakes)
+    assert len(fakes.channel.final_attempts) == 1
+    assert (event.outcome, event.outcome_reason, event.channel_message_id) == (
+        "error",
+        "delivery_error",
+        None,
+    )

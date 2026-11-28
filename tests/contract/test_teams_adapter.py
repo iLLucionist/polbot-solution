@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Callable
 
 from tests.chat_turn import HITS, Fakes
+from tests.fakes.response_channel import FakeResponseChannel
 from tests.fakes.retriever import FakeRetriever
 from tests.teams_turn import Adapter, context, make_adapter, message, settle
 
@@ -61,5 +62,26 @@ def test_lock_released_after_timeout(make_settings: MakeSettings) -> None:
 
     assert [(event.outcome, event.outcome_reason) for event in fakes.audit.events] == [
         ("error", "timeout"),
+        ("answered", None),
+    ]
+
+
+def test_lock_released_after_a_final_message_that_hangs(make_settings: MakeSettings) -> None:
+    async def scenario() -> Fakes:
+        # Arrange: the channel of the first turn never returns from its final message.
+        fakes = Fakes()
+        channels = {"activity-1": FakeResponseChannel(hangs_on=frozenset({"send_final"}))}
+        adapter = make_adapter(make_settings(final_message_timeout_seconds=1), fakes, channels)
+
+        # Act: a second question in the same conversation, asked while the first turn hangs.
+        await adapter.handler(context(message("activity-1")))
+        await adapter.handler(context(message("activity-2")))
+        await wait_for_turns(adapter.tasks)
+        return fakes
+
+    fakes = asyncio.run(scenario())
+
+    assert [(event.outcome, event.outcome_reason) for event in fakes.audit.events] == [
+        ("error", "delivery_error"),
         ("answered", None),
     ]
