@@ -1,0 +1,58 @@
+from collections.abc import Callable
+
+import pytest
+from fastapi.testclient import TestClient
+from tests.fakes.audit_sink import FakeAuditSink
+
+from polbot.azure_clients import create_clients
+from polbot.main import create_app, new_id, now
+from polbot.settings import Settings
+
+MakeSettings = Callable[..., Settings]
+
+# Not on the allowlist of the made-up settings, so a turn ends before any Azure call.
+OTHER_USER = "00000000-0000-0000-0000-0000000000ff"
+
+
+def post_chat(settings: Settings, audit: FakeAuditSink) -> int:
+    app = create_app(settings, create_clients(settings), audit)
+
+    with TestClient(app) as client:
+        response = client.post("/v1/chat", json={"question": "Hoe lang duurt de proeftijd?"})
+    return response.status_code
+
+
+def test_chat_route_is_absent_when_http_chat_mode_is_off(make_settings: MakeSettings) -> None:
+    audit = FakeAuditSink()
+
+    status = post_chat(make_settings(http_chat_mode="off"), audit)
+
+    assert status == 404
+    assert audit.events == []
+
+
+def test_dev_mode_runs_a_turn_on_chat_service_as_the_builder(make_settings: MakeSettings) -> None:
+    audit = FakeAuditSink()
+    settings = make_settings(http_chat_mode="dev", builder_object_id=OTHER_USER)
+
+    status = post_chat(settings, audit)
+
+    assert status == 200
+    [event] = audit.events
+    assert (event.user_ref, event.channel) == (OTHER_USER, "http")
+    assert (event.outcome, event.outcome_reason) == ("unauthorized", "not_on_allowlist")
+
+
+def test_dev_mode_without_builder_object_id_refuses_start(make_settings: MakeSettings) -> None:
+    settings = make_settings(http_chat_mode="dev", builder_object_id=None)
+
+    with pytest.raises(ValueError, match="needs builderObjectId"):
+        create_app(settings, create_clients(settings), FakeAuditSink())
+
+
+def test_clock_gives_the_time_with_a_time_zone() -> None:
+    assert now().tzinfo is not None
+
+
+def test_ids_are_new_on_every_call() -> None:
+    assert new_id() != new_id()

@@ -1,13 +1,16 @@
 from collections.abc import Callable
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from polbot.main import create_app
 from polbot.settings import Settings
 
+MakeSettings = Callable[..., Settings]
+MakeApp = Callable[[Settings], FastAPI]
 
-def test_live_answers_200(make_settings: Callable[..., Settings]) -> None:
-    app = create_app(make_settings())
+
+def test_live_answers_200(make_settings: MakeSettings, make_app: MakeApp) -> None:
+    app = make_app(make_settings())
 
     with TestClient(app) as client:
         response = client.get("/health/live")
@@ -15,8 +18,8 @@ def test_live_answers_200(make_settings: Callable[..., Settings]) -> None:
     assert response.status_code == 200
 
 
-def test_ready_answers_200_after_startup(make_settings: Callable[..., Settings]) -> None:
-    app = create_app(make_settings())
+def test_ready_answers_200_after_startup(make_settings: MakeSettings, make_app: MakeApp) -> None:
+    app = make_app(make_settings())
 
     with TestClient(app) as client:
         response = client.get("/health/ready")

@@ -1,4 +1,4 @@
-"""Contracts of a turn's answer: the cited source and the answer of `/v1/chat` (design §5.2)."""
+"""Contracts of a turn: the cited source, and the request and answer of `/v1/chat` (§5.2)."""
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,6 +19,19 @@ class Citation(BaseModel):
     page: int | None
     content: str = Field(description="Text of the cited chunk.")
     url: str = Field(description="Link to the document: source_url or a short-lived read link.")
+
+
+class ChatRequest(BaseModel):
+    """The request of `POST /v1/chat`.
+
+    The question is not checked here: an empty or too long question is a turn with
+    outcome `blocked` (design §5.2 step 4).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    question: str
+    conversation_id: str | None = None
 
 
 class ChatResponse(BaseModel):

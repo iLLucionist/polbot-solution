@@ -5,7 +5,6 @@ from fastapi import FastAPI
 from microsoft_teams.apps import App, AppOptions
 
 from polbot.channels.teams.guards import StartupRefusedError, check_startup
-from polbot.main import create_app
 from polbot.settings import Settings
 
 CONTAINER_APP_NAME = "any-container-app"
@@ -81,37 +80,44 @@ def test_unauthenticated_requests_switch_refuses_start(
 
 
 def test_complete_bot_credentials_start_in_container_app(
-    monkeypatch: pytest.MonkeyPatch, make_settings: Callable[..., Settings]
+    monkeypatch: pytest.MonkeyPatch,
+    make_settings: Callable[..., Settings],
+    make_app: Callable[[Settings], FastAPI],
 ) -> None:
     set_environment(monkeypatch, COMPLETE_CREDENTIALS)
 
-    app = create_app(make_settings(container_app_name=CONTAINER_APP_NAME))
+    app = make_app(make_settings(container_app_name=CONTAINER_APP_NAME))
 
     assert isinstance(app, FastAPI)
 
 
 def test_no_bot_credentials_start_in_container_app(
     make_settings: Callable[..., Settings],
+    make_app: Callable[[Settings], FastAPI],
 ) -> None:
-    app = create_app(make_settings(container_app_name=CONTAINER_APP_NAME))
+    app = make_app(make_settings(container_app_name=CONTAINER_APP_NAME))
 
     assert isinstance(app, FastAPI)
 
 
 def test_incomplete_credentials_start_outside_container_app(
-    monkeypatch: pytest.MonkeyPatch, make_settings: Callable[..., Settings]
+    monkeypatch: pytest.MonkeyPatch,
+    make_settings: Callable[..., Settings],
+    make_app: Callable[[Settings], FastAPI],
 ) -> None:
     set_environment(monkeypatch, {"CLIENT_ID": COMPLETE_CREDENTIALS["CLIENT_ID"]})
 
-    app = create_app(make_settings())
+    app = make_app(make_settings())
 
     assert isinstance(app, FastAPI)
 
 
 def test_create_app_runs_the_startup_guards(
-    monkeypatch: pytest.MonkeyPatch, make_settings: Callable[..., Settings]
+    monkeypatch: pytest.MonkeyPatch,
+    make_settings: Callable[..., Settings],
+    make_app: Callable[[Settings], FastAPI],
 ) -> None:
     set_environment(monkeypatch, {"CLIENT_ID": COMPLETE_CREDENTIALS["CLIENT_ID"]})
 
     with pytest.raises(StartupRefusedError):
-        create_app(make_settings(container_app_name=CONTAINER_APP_NAME))
+        make_app(make_settings(container_app_name=CONTAINER_APP_NAME))

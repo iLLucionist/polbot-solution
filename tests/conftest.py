@@ -1,11 +1,15 @@
-"""Shared fixtures: a clean environment for every test, and valid settings on request."""
+"""Shared fixtures: a clean environment for every test, valid settings and the app on request."""
 
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
+from tests.fakes.audit_sink import FakeAuditSink
 
+from polbot.azure_clients import create_clients
+from polbot.main import create_app
 from polbot.settings import Settings, read_application_config
 
 # The SDK loads a .env file into the environment on import (design §4.1), so clear
@@ -56,5 +60,19 @@ def make_settings() -> Callable[..., Settings]:
     def make(**overrides: Any) -> Settings:
         """Build the settings with the overrides applied."""
         return Settings(**(application | prompt | DEPLOYMENT_VALUES | overrides))
+
+    return make
+
+
+@pytest.fixture
+def make_app() -> Callable[[Settings], FastAPI]:
+    """Return a function that builds the app from settings, real Azure clients and a fake audit.
+
+    Making the clients calls nothing in Azure; only a turn that gets past the checks would.
+    """
+
+    def make(settings: Settings) -> FastAPI:
+        """Build the app on the settings."""
+        return create_app(settings, create_clients(settings), FakeAuditSink())
 
     return make

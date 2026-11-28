@@ -1,1 +1,1 @@
-"""Audit: the AuditSink port and its Blob implementation (design §15)."""
+"""Audit: the AuditSink port, a local file in C04 and Blob from C06 (design §15)."""
