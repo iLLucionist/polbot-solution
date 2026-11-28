@@ -1,6 +1,6 @@
 """Generation port: the streamed call to the chat model (design §5.2 steps 8 and 9, §5.3)."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -45,8 +45,11 @@ class GenerationError(Exception):
 class Generator(Protocol):
     """Streams the answer of the chat model to a prompt."""
 
-    def stream(self, prompt: Prompt) -> AsyncIterator[GenerationEvent]:
+    def stream(self, prompt: Prompt) -> AsyncGenerator[GenerationEvent]:
         """Yield text deltas and then exactly one `GenerationEnd`.
+
+        The reader closes the stream when it stops reading, also halfway; an adapter
+        releases its connection to the model then.
 
         Raises:
             GenerationError: When the call fails before or during the stream.
