@@ -23,8 +23,9 @@ het account van de bouwer. Daarna zijn vijf vervolgknoppen aangeklikt (21:45–2
 | Index en corpus | `polbot-corpus`, corpuscommit `12c5cc8` |
 | `conversationState` | `off`: iedere vraag is op zichzelf beantwoord |
 
-De PBI vraagt om Teams desktop. Dit verslag wijkt daarvan af; wat daardoor open
-blijft, staat onder "Wat niet is getoetst".
+De PBI vroeg eerst om Teams desktop, door de bouwer. De bouwer koos op 28 november
+2026 voor deze weg; de PBI is daarop aangepast. Wat daardoor open blijft, staat
+onder "Wat niet is getoetst".
 
 Uitkomst, bronnen en servertijden komen uit de auditregels in Blob
 (`core/2026/11/28/`, één regel per beurt). De tijden in de client zijn in de pagina
