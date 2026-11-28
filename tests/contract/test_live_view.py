@@ -11,7 +11,7 @@ from polbot_contracts.search_trace import LinkTrace
 TRACE_FIELDS = {
     "seeds", "steps", "skipped", "sections", "chosen",
     "concept", "word", "level", "origin", "reached", "edge", "section", "concepts",
-    "links", "hit", "candidate", "kind", "through",
+    "hits", "links", "hit", "candidate", "kind", "through",
 }  # fmt: skip
 
 

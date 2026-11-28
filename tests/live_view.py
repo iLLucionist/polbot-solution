@@ -63,6 +63,7 @@ GRAPH_TRACE = GraphTrace(
 )
 
 LINK_TRACE = LinkTrace(
+    hits=("cao-chunk-3",),
     links=(
         Link(
             hit="cao-chunk-3",

@@ -30,10 +30,17 @@ class Link(BaseModel):
 
 
 class LinkTrace(BaseModel):
-    """How the step from hits came to its chunks: the links, and what Search chose."""
+    """How the step from hits came to its chunks: the hits, the links, and what Search chose.
+
+    `hits` holds every hit the step looked at, also one that brought no candidate, so the
+    live view can show them all (design §5.8, "De trace"). Empty means it looked at none.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    hits: tuple[str, ...] = Field(
+        default=(), description="Chunk IDs of the first topK hits the step looked at, in order."
+    )
     links: tuple[Link, ...]
     chosen: tuple[str, ...] = Field(description="Chunk IDs Search chose, in its order.")
 
