@@ -1,0 +1,41 @@
+/* The one dark theme of the live view: colours and spacing as custom properties. */
+:root {
+	color-scheme: dark;
+
+	/* Surfaces and text */
+	--colour-background: #0a0e1a;
+	--colour-surface: #141a2b;
+	--colour-border: #252d45;
+	--colour-text: #e6e9f2;
+	--colour-muted: #8b94ad;
+
+	/* The kinds of node; the canvas reads these too */
+	--colour-document: #7d8bab;
+	--colour-chapter: #56617d;
+	--colour-section: #4f9ae8;
+	--colour-concept: #f0a83c;
+	--colour-topic: #a979e6;
+
+	/* The playback: unlit nodes, edges, a travelled edge and the ring of a fetched section */
+	--colour-dim: #2c3347;
+	--colour-link: #39435f;
+	--colour-travelled: #fff1b8;
+	--colour-fetched: #5ee39b;
+
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 1rem;
+	--space-4: 1.5rem;
+	--radius: 6px;
+	--font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html,
+body {
+	margin: 0;
+	min-height: 100%;
+	background: var(--colour-background);
+	color: var(--colour-text);
+	font-family: var(--font);
+	line-height: 1.5;
+}
