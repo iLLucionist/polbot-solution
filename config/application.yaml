@@ -6,6 +6,10 @@
 # unit F (design §6, keuze 10).
 turnExecution: background
 
+# Level of the app's own log lines (design §17). Inside a Container App the Teams SDK
+# stays at INFO or higher whatever this says: at DEBUG it logs question text (§16.1).
+logLevel: INFO
+
 # Who may ask, and through which channel (design §7.3, §12.1). Locally an
 # environment variable sets httpChatMode to dev and adds http to allowedChannels;
 # this file never does. "off" is quoted: YAML reads a bare off as false.

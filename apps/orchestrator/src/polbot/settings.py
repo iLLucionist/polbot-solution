@@ -26,6 +26,9 @@ logger = logging.getLogger(__name__)
 # handler (design §6, keuze 10).
 TurnExecution = Literal["background", "inline"]
 
+# The log levels `logLevel` may name, as the logging module spells them.
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+
 
 class UserTexts(BaseModel):
     """The Dutch texts a user sees: the welcome, and one per case of design §5.3 that needs one."""
@@ -68,6 +71,9 @@ class Settings(BaseSettings):
 
     # How the Teams adapter runs a turn; the outcome of the 15-second trial of C00.
     turn_execution: TurnExecution
+
+    # The level of our own log lines (design §17); the SDKs are held back in log_config.py.
+    log_level: LogLevel
 
     # Limits of one turn (design §5.6, §6 keuze 10), of its final message (§5.2) and the
     # validity of a read link (§13.7).

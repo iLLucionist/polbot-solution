@@ -143,7 +143,7 @@ def test_failed_write_gets_three_attempts_with_backoff_then_an_error_log_and_no_
     assert f"audit_write_failed: turn {event.turn_id} (HttpResponseError" in caplog.text
 
 
-def test_write_that_succeeds_on_a_later_attempt_logs_nothing(
+def test_write_that_succeeds_on_a_later_attempt_logs_no_error(
     event: AuditEvent, caplog: pytest.LogCaptureFixture
 ) -> None:
     append = FlakyAppend(failures=1)
@@ -154,6 +154,18 @@ def test_write_that_succeeds_on_a_later_attempt_logs_nothing(
 
     assert len(append.calls) == 2
     assert caplog.text == ""
+
+
+def test_write_that_succeeds_logs_its_duration_in_milliseconds(
+    event: AuditEvent, caplog: pytest.LogCaptureFixture
+) -> None:
+    readings = iter([100.0, 100.0423])
+    sink = BlobAuditSink(FlakyAppend(failures=0), REPLICA, monotonic=lambda: next(readings))
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(sink.write(event))
+
+    assert caplog.messages == [f"audit written: turn {event.turn_id} in 42 ms"]
 
 
 def test_hanging_append_is_cut_off_at_each_attempt(

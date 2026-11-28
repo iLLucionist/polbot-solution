@@ -51,6 +51,10 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   omgevingsvariabelen, die beide overschrijven (`HTTP_CHAT_MODE=dev`, `ALLOWED_CHANNELS='["teams_personal","http"]'`;
   een lijst als JSON). Zonder `ENVIRONMENT` of zonder outputs-bestand weigert de app te starten en noemt hij de
   ontbrekende velden. Bij het starten logt hij het aantal ID's op de allowlist; nul geeft een waarschuwing.
+- Logniveau (sinds C06 eenheid B; design §16.1): `logLevel` in `config/application.yaml` (`INFO`); lokaal overschrijft
+  `LOG_LEVEL=DEBUG` het. De Teams SDK logt op DEBUG de hele activity, met vraagtekst: in een Container App blijft hij op
+  INFO, wat `logLevel` ook zegt. De request-regels van de Azure SDK en van `httpx2` (de HTTP-client van de OpenAI- en de
+  Teams SDK) staan altijd op WARNING. Per geslaagde auditregel in Blob logt de app `audit written: turn <id> in <n> ms`.
 - `/v1/chat` in de dev-stand (sinds C04 eenheid F; design §5.2): start de app met
   `ENVIRONMENT=sandbox HTTP_CHAT_MODE=dev ALLOWED_CHANNELS='["teams_personal","http"]' uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`.
   Vooraf `az login`. Een vraag: `curl -s -X POST localhost:8000/v1/chat -H 'content-type: application/json' -d '{"question": "Hoe lang duurt de proeftijd?"}'`;

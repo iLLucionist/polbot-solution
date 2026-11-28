@@ -233,6 +233,17 @@ def test_unknown_turn_execution_refuses_start(make_settings: Callable[..., Setti
         make_settings(turn_execution="later")
 
 
+def test_settings_read_the_log_level_from_application_yaml(
+    make_settings: Callable[..., Settings],
+) -> None:
+    assert make_settings().log_level == "INFO"
+
+
+def test_unknown_log_level_refuses_start(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="log_level"):
+        make_settings(log_level="VERBOSE")
+
+
 def test_settings_read_the_limit_on_the_final_message(
     make_settings: Callable[..., Settings],
 ) -> None:

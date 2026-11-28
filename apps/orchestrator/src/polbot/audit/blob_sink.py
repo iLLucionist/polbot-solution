@@ -8,6 +8,7 @@ the write comes after the time limit of the turn and holds the lock of the conve
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from functools import partial
@@ -116,8 +117,9 @@ class BlobAuditSink:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         attempt_timeout: float = ATTEMPT_TIMEOUT_SECONDS,
         backoff: tuple[float, ...] = BACKOFF_SECONDS,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
-        """Keep how to append a line, the replica name and the attempt policy.
+        """Keep how to append a line, the replica name, the attempt policy and the clock.
 
         Args:
             append: Appends a line to the blob at a path; `append_line` bound to a container.
@@ -125,24 +127,31 @@ class BlobAuditSink:
             sleep: Waits the backoff delay; the tests pass one that only records it.
             attempt_timeout: The time limit of one attempt, in seconds.
             backoff: The delays before the second and later attempts, in seconds.
+            monotonic: The clock that times a write, in seconds.
         """
         self.append = append
         self.replica = replica
         self.sleep = sleep
         self.attempt_timeout = attempt_timeout
         self.backoff = backoff
+        self.monotonic = monotonic
 
     async def write(self, event: AuditEvent) -> None:
         """Append the event as one line; a write that fails every attempt is logged, not raised.
 
-        The log line has the fixed name `audit_write_failed`, so it can be counted, and
-        names the type and place of the error, never its message (design §15.2, §16.1).
+        A write that succeeds logs its duration, the measure of design §15.2. The failure
+        line has the fixed name `audit_write_failed`, so it can be counted, and names the
+        type and place of the error, never its message (design §15.2, §16.1).
         """
         path = audit_blob_path(event.timestamp, self.replica)
         line = (event.model_dump_json() + "\n").encode("utf-8")
+        started = self.monotonic()
         try:
             await call_with_attempts(
                 partial(self.append, path, line), self.attempt_timeout, self.backoff, self.sleep
             )
         except Exception as error:
             logger.error("audit_write_failed: turn %s (%s)", event.turn_id, describe_error(error))
+            return
+        duration_ms = round((self.monotonic() - started) * 1000)
+        logger.info("audit written: turn %s in %d ms", event.turn_id, duration_ms)

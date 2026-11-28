@@ -1,7 +1,6 @@
 """Entry point of the orchestrator: builds the FastAPI app with ChatService and the Teams SDK."""
 
 import asyncio
-import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -30,6 +29,7 @@ from polbot.channels.teams.response_channel import TeamsResponseChannel
 from polbot.channels.teams.seen_activities import REDELIVERY_WINDOW, SeenActivities
 from polbot.channels.teams.turns import wait_for_turns
 from polbot.generation.model_adapter import ResponsesGenerator
+from polbot.log_config import configure_logging
 from polbot.retrieval.blob_source_links import BlobSourceLinkProvider
 from polbot.retrieval.search_retriever import SearchRetriever, question_embedder
 from polbot.services.chat_service import ChatService
@@ -150,15 +150,15 @@ def create_app(settings: Settings, clients: AzureClients, audit: AuditSink) -> F
 
 
 def create_app_from_environment() -> FastAPI:
-    """Set up logging, read the settings, make the clients and the audit sink, build the app.
+    """Read the settings, set up logging, make the clients and the audit sink, build the app.
 
     The factory uvicorn calls. The paths are relative to the working folder: the
     repository root locally, /app in the image, where the Dockerfile puts `config/` and
-    `prompts/` at the same place.
+    `prompts/` at the same place. Refused settings surface as uvicorn's traceback.
     """
-    logging.basicConfig(level=logging.INFO)
     settings = load_settings(
         Path("config/application.yaml"), Path("prompts/grounded-answer.md"), Path(".local")
     )
+    configure_logging(settings)
     clients = create_clients(settings)
     return create_app(settings, clients, build_audit_sink(settings, clients))
