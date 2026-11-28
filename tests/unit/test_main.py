@@ -4,8 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 from tests.fakes.audit_sink import FakeAuditSink
 
+from polbot.audit.blob_sink import BlobAuditSink
+from polbot.audit.local_file_sink import LocalFileAuditSink
 from polbot.azure_clients import create_clients
-from polbot.main import create_app, new_id, now
+from polbot.main import build_audit_sink, create_app, new_id, now
 from polbot.settings import Settings
 
 MakeSettings = Callable[..., Settings]
@@ -48,6 +50,44 @@ def test_dev_mode_without_builder_object_id_refuses_start(make_settings: MakeSet
 
     with pytest.raises(ValueError, match="needs builderObjectId"):
         create_app(settings, create_clients(settings), FakeAuditSink())
+
+
+def test_container_app_writes_audit_lines_to_blob(make_settings: MakeSettings) -> None:
+    settings = make_settings(
+        container_app_name="ca-made-up", container_app_replica_name="ca-made-up--rev1-abc"
+    )
+
+    sink = build_audit_sink(settings, create_clients(settings))
+
+    assert isinstance(sink, BlobAuditSink)
+    assert sink.replica == "ca-made-up--rev1-abc"
+
+
+def test_outside_container_app_audit_lines_go_to_the_local_file(
+    make_settings: MakeSettings,
+) -> None:
+    settings = make_settings()
+
+    sink = build_audit_sink(settings, create_clients(settings))
+
+    assert isinstance(sink, LocalFileAuditSink)
+
+
+def test_container_app_without_replica_name_refuses_start(make_settings: MakeSettings) -> None:
+    settings = make_settings(container_app_name="ca-made-up")
+
+    with pytest.raises(ValueError, match="CONTAINER_APP_REPLICA_NAME"):
+        build_audit_sink(settings, create_clients(settings))
+
+
+def test_settings_read_the_replica_name_from_the_environment(
+    make_settings: MakeSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CONTAINER_APP_REPLICA_NAME", "ca-made-up--rev1-abc")
+
+    settings = make_settings()
+
+    assert settings.container_app_replica_name == "ca-made-up--rev1-abc"
 
 
 def test_clock_gives_the_time_with_a_time_zone() -> None:

@@ -5,6 +5,7 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
@@ -13,6 +14,7 @@ from microsoft_teams.apps import App
 
 from polbot.api.chat import create_chat_router, dev_principal
 from polbot.api.health import create_health_router
+from polbot.audit.blob_sink import AUDIT_CONTAINER, BlobAuditSink, append_line
 from polbot.audit.local_file_sink import LocalFileAuditSink
 from polbot.audit.sink import AuditSink
 from polbot.auth.authorization import StaticAuthorizationService
@@ -66,6 +68,24 @@ def build_chat_service(settings: Settings, clients: AzureClients, audit: AuditSi
         now=now,
         new_id=new_id,
     )
+
+
+def build_audit_sink(settings: Settings, clients: AzureClients) -> AuditSink:
+    """Return the Blob sink in a Container App and the local file elsewhere (design §15.3).
+
+    Locally the Storage endpoint is known as well, but the builder's account can only read
+    the container `audit` (design §12.3). The local file goes into `.local/`, which Git
+    ignores.
+
+    Raises:
+        ValueError: In a Container App, when the replica name is not set.
+    """
+    if not settings.in_container_app:
+        return LocalFileAuditSink(Path(".local/audit.jsonl"))
+    if settings.container_app_replica_name is None:
+        raise ValueError("CONTAINER_APP_REPLICA_NAME is not set inside a Container App")
+    container = clients.storage.get_container_client(AUDIT_CONTAINER)
+    return BlobAuditSink(partial(append_line, container), settings.container_app_replica_name)
 
 
 def build_teams_app(
@@ -130,15 +150,15 @@ def create_app(settings: Settings, clients: AzureClients, audit: AuditSink) -> F
 
 
 def create_app_from_environment() -> FastAPI:
-    """Set up logging, read the settings and make the clients, then build the app.
+    """Set up logging, read the settings, make the clients and the audit sink, build the app.
 
     The factory uvicorn calls. The paths are relative to the working folder: the
     repository root locally, /app in the image, where the Dockerfile puts `config/` and
-    `prompts/` at the same place. The audit file goes into `.local/`, which Git ignores.
+    `prompts/` at the same place.
     """
     logging.basicConfig(level=logging.INFO)
     settings = load_settings(
         Path("config/application.yaml"), Path("prompts/grounded-answer.md"), Path(".local")
     )
-    audit = LocalFileAuditSink(Path(".local/audit.jsonl"))
-    return create_app(settings, create_clients(settings), audit)
+    clients = create_clients(settings)
+    return create_app(settings, clients, build_audit_sink(settings, clients))

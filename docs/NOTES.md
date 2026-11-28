@@ -61,6 +61,14 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   dev-stand te starten. Zonder `http` in `ALLOWED_CHANNELS` geeft iedere vraag `blocked` met `unsupported_scope`.
 - De auditregels van de lokale app staan in `.local/audit.jsonl`, één JSON-regel per turn (niet in Git; met vraag en antwoord).
   Bekijken: `tail -n 1 .local/audit.jsonl | python3 -m json.tool`. Een mislukte schrijfactie logt `audit_write_failed`.
+- In een Container App schrijft de app de auditregels naar Blob (sinds C06 eenheid A; design §15.3): container `audit` van
+  `stpolbotpocneu01`, één Append Blob per dag (UTC) en replica, `core/<yyyy>/<mm>/<dd>/<replica>.jsonl`. De replicanaam zet
+  Container Apps zelf (`CONTAINER_APP_REPLICA_NAME`); zonder die variabele weigert de app in Azure te starten. Je eigen
+  account kan de container alleen lezen, dus lokaal blijft het `.local/audit.jsonl`. Drie pogingen per regel, samen
+  hoogstens 27 seconden; daarna `audit_write_failed` in de applog. Bekijken:
+  `az storage blob list --auth-mode login --account-name stpolbotpocneu01 --container-name audit --prefix core/<yyyy>/<mm>/<dd>/ --query "[].name" -o tsv`
+  en `az storage blob download --auth-mode login --account-name stpolbotpocneu01 --container-name audit --name <pad> --file .local/audit-blob.jsonl`
+  (met vraag en antwoord: niet delen, `.local/` staat niet in Git).
 
 ## Lokaal: de corpus-tool (sinds C03 eenheid A; geen Azure)
 - `uv run polbot-corpus validate --source ~/Projects/polbot-source-corpus/documents`: sidecars, unieke

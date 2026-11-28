@@ -1,7 +1,7 @@
 """The audit sink of C04: one JSON line per turn in a local file (design §17, §15.3).
 
-C06 replaces it with Blob. The file holds question and answer text, so it stays on the
-workstation, in the folder Git ignores.
+In a Container App the Blob sink of C06 takes its place. The file holds question and
+answer text, so it stays on the workstation, in the folder Git ignores.
 """
 
 import logging

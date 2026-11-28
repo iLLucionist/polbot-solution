@@ -104,10 +104,12 @@ class Settings(BaseSettings):
     user_texts: UserTexts
     grounded_prompt: str = Field(min_length=1)
 
-    # Set by Azure: the image tag by Bicep (design §12.1), CONTAINER_APP_NAME in every
-    # Container App. Outside Azure both are empty.
+    # Set by Azure: the image tag by Bicep (design §12.1), CONTAINER_APP_NAME and
+    # CONTAINER_APP_REPLICA_NAME in every Container App. Outside Azure all three are empty.
+    # The replica name is the file name of the audit blob per day (design §15.3).
     image_tag: str | None = None
     container_app_name: str | None = None
+    container_app_replica_name: str | None = None
 
     @property
     def in_container_app(self) -> bool:
