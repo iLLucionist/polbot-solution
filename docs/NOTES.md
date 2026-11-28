@@ -1,7 +1,7 @@
 ---
 title: PolBot solution – notities van de bouwer
 doel: Commando's om te bouwen, uit te rollen en te beheren, om op te zoeken
-bijgewerkt: 2026-11-27
+bijgewerkt: 2026-11-28
 ---
 
 # Notities bij de implementatie
@@ -26,7 +26,10 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 
 ## Lokaal: de code (seconden, geen Docker)
 - `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, `uv run pyright`.
-  `uv run pytest -m integration` draait alleen de tests tegen de echte sandbox (niet standaard).
+  `uv run pytest -m integration` draait alleen de tests tegen de echte sandbox (niet standaard). Sinds C04
+  eenheid E (`tests/integration/`): Search met en zonder geldige entitlement, één gestreamde modelaanroep (de enige
+  die geld kost, een fractie van een cent), en een leeslink naar een bron, met en zonder handtekening. Vooraf
+  `az login` en `.local/outputs.sandbox.json`; de tests zetten zelf `ENVIRONMENT=sandbox`.
 - Bicep: `az bicep build --file infra/foundation.bicep` en `az bicep lint --file infra/foundation.bicep`, net zo voor
   `infra/app.bicep` en de modules; de linterregels staan in `infra/bicepconfig.json`. Een parameterbestand:
   `IMAGE_TAG=<tag> az bicep build-params --file infra/environments/sandbox.app.bicepparam --stdout`.

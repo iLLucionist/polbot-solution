@@ -13,22 +13,24 @@ from azure.identity.aio import (
     get_bearer_token_provider,
 )
 from azure.search.documents.aio import SearchClient
+from azure.storage.blob.aio import BlobServiceClient
 from openai import AsyncOpenAI
 
 from polbot.settings import Settings
 
 # The scope of the Entra token for the model; the corpus tool and the readiness check
-# embed with it. M0-C04 E2 records which scope works for chat (design §5.3).
+# embed with it. The Findings of M0-C04 record which scope works for chat (design §5.3).
 COGNITIVE_SERVICES_SCOPE = "https://cognitiveservices.azure.com/.default"
 
 
 @dataclass(frozen=True)
 class AzureClients:
-    """The credential and the clients for Search and the model, shared by every turn."""
+    """The credential and the clients for Search, the model and Storage, shared by every turn."""
 
     credential: AsyncTokenCredential
     search: SearchClient
     model: AsyncOpenAI
+    storage: BlobServiceClient
 
 
 def create_credential(settings: Settings) -> AsyncTokenCredential:
@@ -55,11 +57,13 @@ def create_clients(settings: Settings) -> AzureClients:
         base_url=f"{settings.foundry_endpoint.rstrip('/')}/openai/v1/",
         api_key=get_bearer_token_provider(credential, COGNITIVE_SERVICES_SCOPE),
     )
-    return AzureClients(credential=credential, search=search, model=model)
+    storage = BlobServiceClient(settings.storage_blob_endpoint, credential=credential)
+    return AzureClients(credential=credential, search=search, model=model, storage=storage)
 
 
 async def close_clients(clients: AzureClients) -> None:
     """Close the clients, then the credential they share."""
     await clients.search.close()
     await clients.model.close()
+    await clients.storage.close()
     await clients.credential.close()
