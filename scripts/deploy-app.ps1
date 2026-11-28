@@ -7,9 +7,12 @@ that are not committed gets a timestamp added, so it always builds. The build is
 skipped when the registry that the foundation deployment reports already holds
 the tag. With -ImageTag the script builds nothing and deploys that image, which
 must be in the registry. It then deploys infra/app.bicep with the tag, once more
-after a failure, and writes the outputs to .local/outputs.<env>.json. With
--WhatIf it builds nothing, changes nothing and shows what app.bicep would change,
-with one verdict at the end.
+after a failure, writes the outputs to .local/outputs.<env>.json and ends with a
+readiness check that calls no model: it waits until the newest revision is the
+ready one that gets the traffic, then fails unless /health/ready at the address of
+that revision answers 200. With
+-WhatIf it builds nothing, changes nothing, runs no check and shows what app.bicep
+would change, with one verdict at the end.
 .PARAMETER Environment
 The environment key, for example sandbox.
 .PARAMETER ImageTag
@@ -32,9 +35,11 @@ Import-Module "$PSScriptRoot/lib/PolBot.psd1" -Force
 $WhatIfPreference = $whatIf
 trap { Write-ScriptError -Script $PSCommandPath -ErrorRecord $_; exit 1 }
 
-# Read the environment and the registry name from the foundation deployment.
+# Read the environment and the registry name from the foundation deployment. Check
+# the keys of application.yaml that app.bicep reads before Azure sees them.
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 $config = Get-EnvironmentConfig -Environment $Environment
+$null = Get-ApplicationConfig
 $group = $config['resourceGroup']
 $subscription = $config['subscriptionId']
 $registry = Get-DeploymentOutput -Config $config -Deployment 'foundation' -Name 'registryName'
@@ -73,9 +78,15 @@ $template = '--name', 'app', '--parameters', "$root/infra/environments/$Environm
 if ($PSCmdlet.ShouldProcess($group, 'Deploy app.bicep')) {
     $deployment = Invoke-Az -Arguments (@('deployment', 'group', 'create') + $target + $template) -Attempts 2 -DelaySeconds 60
     Write-Output "Deployed app.bicep with ${image}: $($deployment.properties.provisioningState)."
-    Write-Output "Liveness: https://$($deployment.properties.outputs.fqdn.value)/health/live"
     $outputs = Save-LocalOutput -Environment $Environment -Config $config -Deployment 'app' -Outputs $deployment.properties.outputs
     Write-Output "Wrote $outputs."
+
+    # Readiness check without a model call (design §14.1): first the newest revision,
+    # for the old one answers the address until the new one is ready, then /health/ready
+    # at the address of that revision; up to five minutes.
+    $appId = Get-DeployedResourceId -OutputResources $deployment.properties.outputResources -ResourceType 'Microsoft.App/containerApps'
+    $ready = Invoke-ContainerAppReadinessCheck -AppId $appId -ReadinessPath '/health/ready' -Attempts 20 -DelaySeconds 15
+    Write-Output "Revision $($ready.Revision) gets the traffic and $($ready.Uri) answered 200."
 }
 else {
     # Show each change, what what-if cannot evaluate and the known noise, then one verdict (design §12.4).

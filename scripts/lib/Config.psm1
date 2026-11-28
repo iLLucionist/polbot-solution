@@ -179,9 +179,10 @@ function Get-ApplicationConfigError {
     .SYNOPSIS
     Returns what is wrong in the content of config/application.yaml for a rollout; nothing when it is valid.
     .DESCRIPTION
-    Checks the model keys that foundation.bicep reads: each needs a value. Azure
-    would otherwise refuse a missing capacity only at the model deployment (N-17).
-    The app checks the rest of the file itself when it starts (design §12.1).
+    Checks the keys that foundation.bicep and app.bicep read: the models and the two
+    time limits that make the grace period. Each needs a value. Azure would otherwise
+    refuse a missing capacity only at the model deployment (N-17). The app checks the
+    rest of the file itself when it starts (design §12.1).
     .PARAMETER Config
     The content of config/application.yaml.
     #>
@@ -192,7 +193,8 @@ function Get-ApplicationConfigError {
     )
 
     $filled = 'chatModel', 'chatModelVersion', 'chatDeploymentType', 'chatCapacity',
-    'embeddingModel', 'embeddingModelVersion', 'embeddingDeploymentType', 'embeddingCapacity'
+    'embeddingModel', 'embeddingModelVersion', 'embeddingDeploymentType', 'embeddingCapacity',
+    'turnTimeoutSeconds', 'finalMessageTimeoutSeconds'
     foreach ($key in $filled) {
         if ($null -eq $Config[$key] -or '' -eq $Config[$key]) { "$key is missing or empty" }
     }

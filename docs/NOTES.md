@@ -37,7 +37,8 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   hetzelfde met `-Path tests/scripts` (`-Path` neemt één pad); geen uitvoer is schoon.
   Tests: `pwsh -c 'Invoke-Pester -Path tests/scripts'`; één bestand: `-Path tests/scripts/WhatIf.Tests.ps1`.
 - De basis van de scripts is `scripts/lib/PolBot.psd1`, met daarachter één module per onderwerp (sinds C01 eenheid A3):
-  generiek `Cli`, `ScriptError`, `WhatIf`, `KeyVault`, `DotEnv`, `Git`, `ContainerImage`, `Readiness` (sinds C02); specifiek `Config`,
+  generiek `Cli`, `ScriptError`, `WhatIf`, `KeyVault`, `DotEnv`, `Git`, `ContainerImage`, `Readiness` (sinds C02),
+  `ContainerAppReadiness` (sinds C05 eenheid C); specifiek `Config`,
   `EnvironmentFile`, `Deployment`, `LocalOutput`, `Assignments`, `TeamsApp`, `Corpus` (sinds C03). `uv` roept alleen `Invoke-Uv` aan
   (in `Cli`), vanuit de root van de repository. Welke functies er zijn:
   `pwsh -c 'Import-Module ./scripts/lib/PolBot.psd1; Get-Command -Module PolBot'`. Een nieuwe functie hoort ook in
@@ -55,6 +56,10 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   `LOG_LEVEL=DEBUG` het. De Teams SDK logt op DEBUG de hele activity, met vraagtekst: in een Container App blijft hij op
   INFO, wat `logLevel` ook zegt. De request-regels van de Azure SDK en van `httpx2` (de HTTP-client van de OpenAI- en de
   Teams SDK) staan altijd op WARNING. Per geslaagde auditregel in Blob logt de app `audit written: turn <id> in <n> ms`.
+- Tijdslimieten en welkomsttekst (sinds C05 eenheid B), in `config/application.yaml`: `turnTimeoutSeconds` (90) per turn,
+  `finalMessageTimeoutSeconds` (45) voor het afsluitende bericht, en `userTexts.welcome`, de tekst die PolBot één keer
+  stuurt als de app wordt geïnstalleerd. Een andere waarde gaat met `deploy-app.ps1` mee in de image. Met de twee limieten
+  verandert ook de grace period van de Container App: `app.bicep` rekent haar uit.
 - `/v1/chat` in de dev-stand (sinds C04 eenheid F; design §5.2): start de app met
   `ENVIRONMENT=sandbox HTTP_CHAT_MODE=dev ALLOWED_CHANNELS='["teams_personal","http"]' uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`.
   Vooraf `az login`. Een vraag: `curl -s -X POST localhost:8000/v1/chat -H 'content-type: application/json' -d '{"question": "Hoe lang duurt de proeftijd?"}'`;
@@ -149,7 +154,27 @@ Vooraf: `az login`, en de foundation is uitgerold (de namen komen uit haar outpu
   `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox -GenerateOnly`. Sinds C02 nodig voor `az bicep build` van `foundation.bicep`:
   die leest het bestand en geeft iedere module de rollen voor haar eigen `scopeKey` (design §12.3).
 - `deploy-foundation.ps1` controleert ook de modelsleutels van `config/application.yaml` (naam, versie, deploymenttype en
-  capaciteit van beide modellen): een lege waarde stopt het script vóór de uitrol.
+  capaciteit van beide modellen): een lege waarde stopt het script vóór de uitrol. `deploy-app.ps1` doet dezelfde controle,
+  samen met `turnTimeoutSeconds` en `finalMessageTimeoutSeconds`, die `app.bicep` leest (sinds C05 eenheid C).
+- Wat `app.bicep` op de Container App zet (sinds C05 eenheid C; design §12.1): altijd `TENANT_ID`, `SEARCH_ENDPOINT`,
+  `SEARCH_INDEX_NAME`, `FOUNDRY_ENDPOINT`, `CHAT_DEPLOYMENT_NAME`, `EMBEDDING_DEPLOYMENT_NAME`, `STORAGE_BLOB_ENDPOINT`,
+  `ORCHESTRATOR_IDENTITY_CLIENT_ID`, `ALLOWED_USER_OBJECT_IDS` (een JSON-lijst, zoals `["<object ID>"]`) en `IMAGE_TAG`;
+  zodra `botClientId` in de omgevingsconfiguratie staat ook `CLIENT_ID` en `CLIENT_SECRET` (een verwijzing naar Key Vault).
+  De endpoints leest het van Storage, Search en Foundry zelf, op naam gevonden; de deploymentnamen zijn de modelnamen uit
+  `config/application.yaml`. `httpChatMode` en `logLevel` komen uit de image, `CONTAINER_APP_NAME` en
+  `CONTAINER_APP_REPLICA_NAME` van Container Apps zelf. De grace period (`terminationGracePeriodSeconds`) is
+  `turnTimeoutSeconds` plus `finalMessageTimeoutSeconds` plus 30: 165 seconden.
+- De probes (sinds C05 eenheid C ook een startup-probe): de startup-probe vraagt `/health/live` tot tien keer, om de 10
+  seconden; pas daarna beginnen de liveness- en de readiness-probe. Een start mag dus ongeveer 100 seconden duren. Zonder
+  startup-probe herstart de liveness-probe, met de standaardwaarden van Azure (3 keer falen, om de 10 seconden), een start die
+  langer duurt dan ongeveer 30 seconden. Tien is het grootste aantal mislukte pogingen dat Azure toestaat.
+- Aan het eind van `deploy-app.ps1` staat een readiness-check zonder modelaanroep (sinds C05 eenheid C): het wacht tot de
+  nieuwste revisie ook de revisie is die klaar is en verkeer krijgt (tot vijf minuten, om de 15 seconden), en vraagt dan
+  `/health/ready` op het eigen adres van die revisie (`https://<app>--<suffix>.<domein>`, uit
+  `az containerapp revision show`). Alleen die revisie beantwoordt dat adres; een inactieve revisie geeft er 404 (gezien op
+  28 november 2026). Geen 200, of een revisie die niet klaar komt, laat het script falen; zolang een nieuwe revisie niet start,
+  beantwoordt de oude het adres van de app, en de melding noemt beide revisies. Waarom een revisie niet start: de systeemlogs
+  (`az containerapp logs show ... --type system`) en de applog. Met `-WhatIf` draait de check niet.
 - Aan het eind van `deploy-foundation.ps1` staat de readiness-check (sinds C02): met jouw eigen Entra-token telt het de
   indexen van Search en vraagt het één embedding op (een modelaanroep). Een nieuwe rol kan 5 tot 10 minuten nodig hebben:
   iedere aanroep wordt tot tien keer geprobeerd, een minuut na elkaar, en `az` drukt bij iedere mislukte poging zijn fout af.
@@ -161,12 +186,20 @@ Vooraf: `az login`, en de foundation is uitgerold (de namen komen uit haar outpu
   toont de outputs van de foundation: `registryName` en `keyVaultName`, sinds C02 ook `storageAccountName`,
   `storageBlobEndpoint`, `searchServiceName`, `searchEndpoint`, `foundryName`, `foundryEndpoint`, `chatDeploymentName`,
   `embeddingDeploymentName` en `orchestratorIdentityClientId` (design §12.2).
-- De what-if van `app.bicep` zonder wijziging eindigt met `no changes that what-if can see`, met drie regels
-  `unknown` (de registry-server, de image en het endpoint van de bot: what-if rekent `reference()` niet uit,
+- De what-if van `app.bicep` zonder wijziging eindigde tot C05 eenheid C met `no changes that what-if can see`, met drie
+  regels `unknown` (de registry-server, de image en het endpoint van de bot: what-if rekent `reference()` niet uit,
   dus ook een nieuwe tag staat daar) en negen `ignored` (standaardwaarden van Azure, in
   `config/whatif-noise.yaml`: vier van de Container App, drie van de botresource, twee van het Teams-kanaal).
-- What-if maskeert alles wat op een secret lijkt: de naam van het secret en `secretRef` staan er als `*******`,
-  ook bij `CLIENT_ID` en `TENANT_ID`, waar de template geen `secretRef` zet.
+- De what-if vóór de uitrol van C05 eenheid C (28 november 2026): 14 regels `change`, alle op de Container App: de
+  omgevingsvariabelen per positie in de lijst (`env[0]` werd `TENANT_ID`, `env[1]` `SEARCH_ENDPOINT`, de rest nieuw),
+  de startup-probe (`probes[0]: null -> {... "type":"Startup"}`) en `terminationGracePeriodSeconds: null -> 165`; vier regels `unknown` (de drie hierboven en de waarde van `SEARCH_ENDPOINT`)
+  en dezelfde negen `ignored`. De nieuwe variabelen met een endpoint of de client-ID tonen de `reference(...)`-tekst in plaats
+  van een waarde. `CLIENT_SECRET` staat niet in de samenvatting: in de volledige what-if staat hij nog als laatste, met
+  `secretRef`. Verwachting, nog niet gezien: na de uitrol toont een what-if zonder wijziging die vier endpoint- en
+  client-ID-waarden als `unknown`, dus zeven regels `unknown`.
+- What-if maskeerde eerder de naam van het secret en `secretRef` als `*******`, ook bij `CLIENT_ID` en `TENANT_ID`. In de
+  what-if van C05 eenheid C stonden de waarden onversleuteld, ook die van `ALLOWED_USER_OBJECT_IDS` en `CLIENT_ID`: deel de
+  uitvoer niet.
 
 ## De Container App bekijken
 - Adres: `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query properties.configuration.ingress.fqdn -o tsv`
@@ -175,6 +208,13 @@ Vooraf: `az login`, en de foundation is uitgerold (de namen komen uit haar outpu
 - Start- en pullfouten: hetzelfde met `--type system`.
 - Replica's: `az containerapp replica list --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 -o table`
 - Revisies: `az containerapp revision list --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 -o table`
+- Nieuwste revisie, de revisie die klaar is, en het verkeer:
+  `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query "{latest: properties.latestRevisionName, ready: properties.latestReadyRevisionName, traffic: properties.configuration.ingress.traffic}"`
+- De namen van de omgevingsvariabelen en de grace period, zonder waarden:
+  `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query "{env: properties.template.containers[0].env[].name, grace: properties.template.terminationGracePeriodSeconds}"`
+- De allowlist (object ID's, niet delen):
+  `az containerapp show --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --query "properties.template.containers[0].env[?name=='ALLOWED_USER_OBJECT_IDS'].value | [0]" -o tsv`
+- `curl -s -o /dev/null -w '%{http_code}\n' https://<fqdn>/health/ready` geeft `200`; `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<fqdn>/v1/chat` geeft `404` (D22).
 
 ## In de container kijken
 - Portal: Container App `ca-polbot-api-poc-neu-01` → Monitoring → Console → kies de

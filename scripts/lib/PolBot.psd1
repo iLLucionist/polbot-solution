@@ -21,6 +21,7 @@
         'LocalOutput.psm1',
         'Assignments.psm1',
         'Readiness.psm1',
+        'ContainerAppReadiness.psm1',
         'TeamsApp.psm1',
         'Corpus.psm1'
     )
@@ -71,6 +72,12 @@
         'Get-IndexListRequest',
         'Get-EmbeddingRequest',
         'Invoke-ReadinessCheck',
+        'Get-DeployedResourceId',
+        'Test-LatestRevisionServing',
+        'Wait-LatestRevision',
+        'Get-RevisionFqdn',
+        'Get-HttpStatusCode',
+        'Invoke-ContainerAppReadinessCheck',
         'Get-TeamsAppUpdateArgumentList',
         'Get-AccentColorArgumentList',
         'Get-CorpusDocumentPath',

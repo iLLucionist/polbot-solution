@@ -52,6 +52,19 @@ param livenessPath string
 @description('Path of the readiness probe.')
 param readinessPath string
 
+@description('Path of the startup probe; liveness and readiness probes wait until it succeeds.')
+param startupPath string
+
+@description('Seconds between two tries of the startup probe.')
+@minValue(1)
+@maxValue(240)
+param startupPeriodSeconds int
+
+@description('Failed tries of the startup probe before the container is restarted; with the period, the time a start may take.')
+@minValue(1)
+@maxValue(10)
+param startupFailureThreshold int
+
 @description('CPU cores of the container, as text, such as 0.25.')
 param cpu string
 
@@ -69,6 +82,9 @@ param minReplicas int
 
 @description('Maximum number of replicas.')
 param maxReplicas int
+
+@description('Seconds a replica gets to finish its work after the stop signal, before it is killed.')
+param terminationGracePeriodSeconds int
 
 // The app: pulls and reads its secrets with the identity, serves HTTPS on a public address.
 resource app 'Microsoft.App/containerApps@2026-07-01' = {
@@ -96,12 +112,19 @@ resource app 'Microsoft.App/containerApps@2026-07-01' = {
           resources: { cpu: json(cpu), memory: memory }
           env: environmentVariables
           probes: [
+            {
+              type: 'Startup'
+              httpGet: { path: startupPath, port: port }
+              periodSeconds: startupPeriodSeconds
+              failureThreshold: startupFailureThreshold
+            }
             { type: 'Liveness', httpGet: { path: livenessPath, port: port } }
             { type: 'Readiness', httpGet: { path: readinessPath, port: port } }
           ]
         }
       ]
       scale: { minReplicas: minReplicas, maxReplicas: maxReplicas }
+      terminationGracePeriodSeconds: terminationGracePeriodSeconds
     }
   }
 }
