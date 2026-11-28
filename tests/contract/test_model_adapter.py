@@ -39,6 +39,15 @@ def test_model_call_sets_output_token_limit() -> None:
     assert [request["max_output_tokens"] for request in requests] == [MAX_OUTPUT_TOKENS]
 
 
+def test_model_call_stores_nothing_at_the_platform() -> None:
+    requests: list[dict[str, Any]] = []
+    adapter = generator(streaming(requests, delta("Twee maanden [1]."), completed()))
+
+    read_all(adapter)
+
+    assert [request["store"] for request in requests] == [False]
+
+
 def test_hit_output_limit_gives_output_limit() -> None:
     adapter = generator(streaming([], delta("De proeftijd"), incomplete("max_output_tokens")))
 

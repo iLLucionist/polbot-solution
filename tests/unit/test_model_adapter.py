@@ -42,7 +42,7 @@ def test_completed_answer_gives_the_deltas_then_one_end_with_tokens() -> None:
     ]
 
 
-def test_request_asks_the_deployment_with_the_prompt_and_stores_nothing() -> None:
+def test_request_asks_the_deployment_with_the_prompt() -> None:
     requests: list[dict[str, Any]] = []
     adapter = generator(streaming(requests, completed()))
 
@@ -53,7 +53,6 @@ def test_request_asks_the_deployment_with_the_prompt_and_stores_nothing() -> Non
     assert request["instructions"] == PROMPT.instructions
     assert request["input"] == PROMPT.message
     assert request["stream"] is True
-    assert request["store"] is False
 
 
 def test_reasoning_effort_is_sent_when_configured() -> None:

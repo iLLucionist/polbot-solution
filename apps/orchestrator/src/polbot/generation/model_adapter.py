@@ -44,7 +44,8 @@ class ResponsesGenerator:
             GenerationError: When the call fails for a reason that is no platform signal.
         """
         # Every call carries the output limit (design §5.3, §5.6). The reasoning effort
-        # goes only when configured. store=False: nothing of the turn stays at the platform.
+        # goes only when configured. store=False: the platform does not keep the response
+        # for later retrieval, which it does for 30 days by default (design §5.3).
         reasoning = Reasoning(effort=self.reasoning_effort) if self.reasoning_effort else omit
         try:
             stream = await self.client.responses.create(
