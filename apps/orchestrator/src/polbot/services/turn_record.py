@@ -32,11 +32,14 @@ class TurnRecord:
     question: str
 
     # What the steps found: `hits` are the ones the model was given, `answer` is every
-    # piece of text the model produced, `streamed` says whether any of it went to the channel.
+    # piece of text the model produced, the block of follow-up questions included.
+    # `streamed` says whether any of it went to the channel, `sent_chars` how many
+    # characters of the answer the channel has.
     entitlements: tuple[str, ...] = ()
     hits: tuple[Hit, ...] = ()
     answer: str = ""
     streamed: bool = False
+    sent_chars: int = 0
     end: GenerationEnd | None = None
     citation_check: CitationCheck | None = None
     channel_message_id: str | None = None

@@ -52,6 +52,7 @@ END = GenerationEnd(status="completed", content_filter_category=None, tokens=Non
 FINAL = FinalAnswer(
     text="Geen toegang.",
     citations=(),
+    follow_up_questions=(),
     outcome="unauthorized",
     outcome_reason="not_on_allowlist",
     replaces_streamed_text=False,

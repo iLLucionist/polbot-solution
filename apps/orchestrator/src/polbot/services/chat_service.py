@@ -11,6 +11,7 @@ from pathlib import Path
 from polbot.audit.sink import AuditSink
 from polbot.auth.access import AccessDenied, AuthorizationService
 from polbot.auth.principal import Principal
+from polbot.generation.follow_up import answer_text, follow_up_questions, visible_text
 from polbot.generation.generator import GenerationEnd, GenerationError, Generator, Prompt
 from polbot.generation.grounded_prompt import build_prompt
 from polbot.generation.sentinel import check_sentinel
@@ -160,7 +161,14 @@ class ChatService:
 
         # Send the one final message. It is outside the time limit: a send that the limit
         # cut off halfway would leave unknown whether the message arrived.
-        final = final_answer(outcome, citations, turn.streamed, self.settings.user_texts)
+        follow_ups = follow_up_questions(
+            turn.answer,
+            self.settings.max_follow_up_questions,
+            self.settings.max_follow_up_question_chars,
+        )
+        final = final_answer(
+            outcome, citations, follow_ups, turn.streamed, self.settings.user_texts
+        )
         outcome = await self._deliver(turn, channel, final, outcome)
 
         # Write the one audit event, after the answer went out (design §15.2).
@@ -220,10 +228,14 @@ class ChatService:
         end = await self._stream_answer(turn, channel, prompt)
 
         # Only a completed answer that is no sentinel has citations to check (design §5.3).
-        sentinel = check_sentinel(turn.answer) == "sentinel"
-        if end.status == "completed" and not sentinel:
-            turn.citation_check = check_citations(turn.answer, len(turn.hits))
-        return decide_generation_outcome(end.status, sentinel, len(turn.cited))
+        # A held-back end that did not become the marker goes out first. The block of
+        # follow-up questions counts for no citation (design §5.4 point 7).
+        sentinel = check_sentinel(turn.answer)
+        if end.status == "completed" and sentinel != "sentinel":
+            if sentinel == "answer":
+                await self._send_shown(turn, channel, answer_text(turn.answer))
+            turn.citation_check = check_citations(answer_text(turn.answer), len(turn.hits))
+        return decide_generation_outcome(end.status, sentinel == "sentinel", len(turn.cited))
 
     async def _stream_answer(
         self, turn: TurnRecord, channel: ResponseChannel, prompt: Prompt
@@ -232,7 +244,8 @@ class ChatService:
 
         The start of the answer is held back until it is clear that it is no sentinel, and
         then sent as one piece; of an answer that starts with the sentinel nothing is sent
-        (design §5.4 point 3).
+        (design §5.4 point 3). The block of follow-up questions is never sent, and an end
+        that can still become its marker is held back (design §5.4 point 7).
 
         Raises:
             GenerationError: When the stream stops without its end event.
@@ -252,17 +265,27 @@ class ChatService:
                     turn.first_token_ms = elapsed_ms(started, self.now())
                 turn.answer += event.text
 
-                # Pass the text on. `streamed` is set before the first send: a send that
-                # fails or is cut off may still have shown text.
-                if turn.streamed:
-                    await deliver_part(channel.send_delta(event.text))
-                elif check_sentinel(turn.answer) == "answer":
-                    turn.streamed = True
-                    await deliver_part(channel.send_delta(turn.answer))
+                # Pass on what may be shown, once it is clear that the answer is no sentinel.
+                if check_sentinel(turn.answer) == "answer":
+                    await self._send_shown(turn, channel, visible_text(turn.answer))
 
         if turn.end is None:
             raise GenerationError("the model stream stopped without an end event")
         return turn.end
+
+    async def _send_shown(self, turn: TurnRecord, channel: ResponseChannel, shown: str) -> None:
+        """Send the part of `shown` that the channel does not have yet, when there is one.
+
+        `shown` is the answer text that may be shown so far; it starts with what was sent.
+        `streamed` and `sent_chars` are set before the send: a send that fails or is cut
+        off may still have shown text.
+        """
+        added = shown[turn.sent_chars :]
+        if not added:
+            return
+        turn.streamed = True
+        turn.sent_chars = len(shown)
+        await deliver_part(channel.send_delta(added))
 
     async def _cite(self, turn: TurnRecord) -> tuple[Citation, ...]:
         """Return the sources the answer validly cites, each with the link to its document."""

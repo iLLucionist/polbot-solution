@@ -22,6 +22,12 @@ maxOutputTokens: 2000
 # Validity of a read link to a source (design §13.7).
 sourceLinkTtlHours: 24
 
+# Follow-up questions below an answer (design §5.4 point 7).
+# At most this many, the number Teams shows; with 0 PolBot shows none.
+maxFollowUpQuestions: 3
+# The most characters of one question; a longer line is dropped (design §5.4 point 7).
+maxFollowUpQuestionChars: 100
+
 # Models (design §17, "Aanbevolen modellen"). Until the requested quota is granted,
 # the models that have quota now (N-01): gpt-5.4-mini instead of gpt-6.1-terra, and
 # the same embedding model as regional Standard instead of Data Zone Standard.

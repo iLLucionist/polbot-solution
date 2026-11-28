@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from polbot.generation.follow_up import FOLLOW_UP_MARKER
 from polbot.generation.grounded_prompt import (
     build_prompt,
     format_fragment,
@@ -104,3 +105,9 @@ def test_prompt_file_names_the_sentinel() -> None:
     instructions = PROMPT_FILE.read_text(encoding="utf-8")
 
     assert SENTINEL in instructions
+
+
+def test_prompt_file_names_the_follow_up_marker() -> None:
+    instructions = PROMPT_FILE.read_text(encoding="utf-8")
+
+    assert FOLLOW_UP_MARKER in instructions

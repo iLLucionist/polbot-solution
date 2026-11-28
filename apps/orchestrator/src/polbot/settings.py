@@ -14,7 +14,7 @@ from typing import Any, Literal, Self, cast
 
 import yaml
 from openai.types.shared import ReasoningEffort
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt, model_validator
 from pydantic.alias_generators import to_snake
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     turn_timeout_seconds: PositiveInt
     max_output_tokens: PositiveInt
     source_link_ttl_hours: PositiveInt
+
+    # The follow-up questions below an answer (design §5.4 point 7): at most this many,
+    # none with 0, and each at most this many characters long.
+    max_follow_up_questions: NonNegativeInt
+    max_follow_up_question_chars: PositiveInt
 
     # Model and retrieval (design §5.2, §17). reasoning_effort is sent only when set; its
     # values are those of the OpenAI SDK, though not every model takes every value (§5.3).

@@ -1,4 +1,4 @@
-"""The closing message of a turn: its text, its sources and whether it replaces streamed text."""
+"""The closing message of a turn: its text, sources, follow-up questions and how it is shown."""
 
 from polbot.models.chat import Citation
 from polbot.services.outcome import TurnOutcome, notice_for
@@ -7,18 +7,25 @@ from polbot.settings import UserTexts
 
 
 def final_answer(
-    outcome: TurnOutcome, citations: tuple[Citation, ...], streamed: bool, texts: UserTexts
+    outcome: TurnOutcome,
+    citations: tuple[Citation, ...],
+    follow_ups: tuple[str, ...],
+    streamed: bool,
+    texts: UserTexts,
 ) -> FinalAnswer:
     """Return the closing message of a turn that ended with `outcome`.
 
-    An answered turn closes with the footer below the streamed answer, and its sources
-    (design §5.4 point 5). Every other turn closes with the notice for how it ended, without
-    sources; the notice takes the place of any text that was streamed, because only an
-    answered turn may leave text of the model on the screen (design §5.4 point 4).
+    An answered turn closes with the footer below the streamed answer, its sources and its
+    follow-up questions (design §5.4 points 5 and 7). Every other turn closes with the notice
+    for how it ended, without sources and without follow-up questions; the notice takes the
+    place of any text that was streamed, because only an answered turn may leave text of the
+    model on the screen (design §5.4 point 4). This is the one place that keeps follow-up
+    questions to `answered`.
 
     Args:
         outcome: How the turn ended.
         citations: The valid sources of the answer; used only for `answered`.
+        follow_ups: The follow-up questions from the model's block; used only for `answered`.
         streamed: Whether answer text went to the channel before this message.
         texts: The texts shown to the user.
     """
@@ -27,6 +34,7 @@ def final_answer(
         return FinalAnswer(
             text=texts.footer,
             citations=citations,
+            follow_up_questions=follow_ups,
             outcome=outcome.outcome,
             outcome_reason=outcome.reason,
             replaces_streamed_text=False,
@@ -34,6 +42,7 @@ def final_answer(
     return FinalAnswer(
         text=notice,
         citations=(),
+        follow_up_questions=(),
         outcome=outcome.outcome,
         outcome_reason=outcome.reason,
         replaces_streamed_text=streamed,

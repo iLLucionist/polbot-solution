@@ -11,12 +11,14 @@ from polbot_contracts.outcome import Outcome, OutcomeReason
 class FinalAnswer:
     """The closing message of a turn.
 
-    `replaces_streamed_text` asks the channel to put this text in place of the text
-    it already streamed, instead of below it (design §5.4).
+    `follow_up_questions` are complete questions the channel may offer as buttons; a click
+    asks one as a new turn (design §5.4 point 7). `replaces_streamed_text` asks the channel
+    to put this text in place of the text it already streamed, instead of below it (§5.4).
     """
 
     text: str
     citations: tuple[Citation, ...]
+    follow_up_questions: tuple[str, ...]
     outcome: Outcome
     outcome_reason: OutcomeReason | None
     replaces_streamed_text: bool

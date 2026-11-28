@@ -117,7 +117,7 @@ def test_answered_turn_streams_the_answer_and_closes_with_footer_and_source(
     run_turn(settings, fakes)
 
     assert fakes.channel.statuses == [settings.user_texts.status]
-    assert fakes.channel.deltas == ["De proeftijd duurt ", "twee maanden [1]."]
+    assert fakes.channel.deltas == ["De proeftijd duurt", " twee maanden [1]."]
     assert fakes.channel.finals == [
         FinalAnswer(
             text=settings.user_texts.footer,
@@ -131,6 +131,7 @@ def test_answered_turn_streams_the_answer_and_closes_with_footer_and_source(
                     url=f"https://links.example/abc1234/cao/cao.docx?{FakeSourceLinkProvider.READ_LINK_MARKER}",
                 ),
             ),
+            follow_up_questions=(),
             outcome="answered",
             outcome_reason=None,
             replaces_streamed_text=False,
@@ -304,6 +305,7 @@ def test_answer_without_valid_citation_is_replaced_by_the_not_grounded_notice(
     assert only_final(fakes) == FinalAnswer(
         text=settings.user_texts.not_grounded,
         citations=(),
+        follow_up_questions=(),
         outcome="insufficient_information",
         outcome_reason="no_valid_citation",
         replaces_streamed_text=True,
@@ -359,6 +361,7 @@ def test_failed_source_link_gives_error_instead_of_an_answer_without_link(
     assert only_final(fakes) == FinalAnswer(
         text=settings.user_texts.error,
         citations=(),
+        follow_up_questions=(),
         outcome="error",
         outcome_reason="dependency_error",
         replaces_streamed_text=True,
@@ -477,3 +480,62 @@ def test_time_limit_in_the_stream_replaces_the_streamed_text(make_settings: Make
     final, event = only_final(fakes), only_event(fakes)
     assert (final.text, final.replaces_streamed_text) == (settings.user_texts.error, True)
     assert (event.outcome_reason, event.answer) == ("timeout", "De proeftijd ")
+
+
+def test_held_back_end_that_does_not_become_the_marker_is_sent_after_all(
+    make_settings: MakeSettings,
+) -> None:
+    fakes = Fakes(generator=FakeGenerator(model_call("Twee maanden [1]. Zie [[", "VERV ")))
+
+    run_turn(make_settings(), fakes)
+
+    assert fakes.channel.deltas == ["Twee maanden [1]. Zie", " [[VERV"]
+    assert only_event(fakes).outcome == "answered"
+
+
+def test_answered_turn_closes_with_the_follow_up_questions_of_the_block(
+    make_settings: MakeSettings,
+) -> None:
+    block = "\n\n[[VERVOLGVRAGEN]]\n- Wanneer eindigt de proeftijd?\n- Kan hij langer duren?"
+    fakes = Fakes(generator=FakeGenerator(model_call(ANSWER, block)))
+
+    run_turn(make_settings(max_follow_up_questions=1), fakes)
+
+    assert fakes.channel.deltas == [ANSWER]
+    assert only_final(fakes).follow_up_questions == ("Wanneer eindigt de proeftijd?",)
+
+
+def test_number_that_stands_only_in_the_block_gives_no_valid_citation(
+    make_settings: MakeSettings,
+) -> None:
+    block = "\n[[VERVOLGVRAGEN]]\nGeldt artikel [1] ook voor mij?"
+    fakes = Fakes(generator=FakeGenerator(model_call("De proeftijd duurt twee maanden.", block)))
+
+    run_turn(make_settings(), fakes)
+
+    event = only_event(fakes)
+    assert (event.outcome, event.outcome_reason) == (
+        "insufficient_information",
+        "no_valid_citation",
+    )
+    assert only_final(fakes).follow_up_questions == ()
+
+
+def test_block_counts_for_neither_the_citations_nor_the_coverage(
+    make_settings: MakeSettings,
+) -> None:
+    block = "\n[[VERVOLGVRAGEN]]\nGeldt [7] dat ook?\nEn [2]?"
+    fakes = Fakes(generator=FakeGenerator(model_call("Twee maanden [1]. Daarna vast.", block)))
+
+    run_turn(make_settings(), fakes)
+
+    assert only_event(fakes).citations == CitationCounts(valid=1, invalid=0, coverage=0.5)
+
+
+def test_audit_event_answer_holds_the_block(make_settings: MakeSettings) -> None:
+    block = "\n\n[[VERVOLGVRAGEN]]\nWanneer eindigt de proeftijd?"
+    fakes = Fakes(generator=FakeGenerator(model_call(ANSWER, block)))
+
+    run_turn(make_settings(), fakes)
+
+    assert only_event(fakes).answer == ANSWER + block

@@ -54,7 +54,7 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 - `/v1/chat` in de dev-stand (sinds C04 eenheid F; design §5.2): start de app met
   `ENVIRONMENT=sandbox HTTP_CHAT_MODE=dev ALLOWED_CHANNELS='["teams_personal","http"]' uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`.
   Vooraf `az login`. Een vraag: `curl -s -X POST localhost:8000/v1/chat -H 'content-type: application/json' -d '{"question": "Hoe lang duurt de proeftijd?"}'`;
-  optioneel `"conversation_id"`. Iedere outcome geeft HTTP 200, met `answer`, `citations`, `outcome`, `outcome_reason` en `turn_id`.
+  optioneel `"conversation_id"`. Iedere outcome geeft HTTP 200, met `answer`, `citations`, `follow_up_questions`, `outcome`, `outcome_reason` en `turn_id`.
   Een vraag die door de toegangs- en invoercontrole komt, kost een embedding en een modelaanroep; een lege vraag of een
   geweigerde afzender niet. De vrager is `builderObjectId` uit het outputs-bestand; `BUILDER_OBJECT_ID=<ander object ID>`
   overschrijft het, voor de proef met iemand die niet op de allowlist staat. Zonder `builderObjectId` weigert de app in de

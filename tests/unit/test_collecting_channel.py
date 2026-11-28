@@ -9,10 +9,13 @@ FOOTER = "De brontekst is leidend."
 NOTICE = "Dit antwoord kon niet aan een bron worden gekoppeld."
 
 
-def final(text: str, replaces_streamed_text: bool = False) -> FinalAnswer:
+def final(
+    text: str, replaces_streamed_text: bool = False, follow_ups: tuple[str, ...] = ()
+) -> FinalAnswer:
     return FinalAnswer(
         text=text,
         citations=(),
+        follow_up_questions=follow_ups,
         outcome="insufficient_information" if replaces_streamed_text else "answered",
         outcome_reason="no_valid_citation" if replaces_streamed_text else None,
         replaces_streamed_text=replaces_streamed_text,
@@ -77,6 +80,15 @@ def test_response_carries_outcome_reason_and_turn_id_of_the_final_answer() -> No
         "no_valid_citation",
         "turn-1",
     )
+
+
+def test_response_carries_the_follow_up_questions_of_the_final_answer() -> None:
+    follow_ups = ("Wanneer eindigt de proeftijd?",)
+    channel = collect("Antwoord [1].", answer=final(FOOTER, follow_ups=follow_ups))
+
+    response = collected_response(channel, "turn-1")
+
+    assert response.follow_up_questions == follow_ups
 
 
 def test_response_without_a_final_answer_fails() -> None:

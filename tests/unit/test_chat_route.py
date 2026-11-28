@@ -4,8 +4,9 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from tests.chat_turn import ANSWER, CAO, Fakes, counted_ids, ticking_clock
+from tests.chat_turn import ANSWER, CAO, Fakes, counted_ids, model_call, ticking_clock
 from tests.fakes.authorization_service import FakeAuthorizationService
+from tests.fakes.generator import FakeGenerator
 
 from polbot.api.chat import create_chat_router, dev_principal
 from polbot.auth.access import AccessDenied
@@ -55,6 +56,18 @@ def test_answered_turn_returns_answer_with_footer_and_its_source(http_settings: 
     assert body["answer"] == f"{ANSWER}\n\n{http_settings.user_texts.footer}"
     assert [citation["title"] for citation in body["citations"]] == [CAO.title]
     assert (body["outcome"], body["outcome_reason"]) == ("answered", None)
+
+
+def test_answered_turn_returns_the_follow_up_questions_without_the_block(
+    http_settings: Settings,
+) -> None:
+    block = "\n\n[[VERVOLGVRAGEN]]\nWanneer eindigt de proeftijd?"
+    fakes = Fakes(generator=FakeGenerator(model_call(ANSWER, block)))
+
+    _, body = ask(http_settings, fakes, {"question": "Hoe lang duurt de proeftijd?"})
+
+    assert body["follow_up_questions"] == ["Wanneer eindigt de proeftijd?"]
+    assert body["answer"] == f"{ANSWER}\n\n{http_settings.user_texts.footer}"
 
 
 def test_turn_id_is_what_chat_service_returns(http_settings: Settings) -> None:

@@ -56,6 +56,7 @@ def collected_response(channel: CollectingChannel, turn_id: str) -> ChatResponse
     return ChatResponse(
         answer=answer_text(channel.deltas, final),
         citations=final.citations,
+        follow_up_questions=final.follow_up_questions,
         outcome=final.outcome,
         outcome_reason=final.outcome_reason,
         turn_id=turn_id,

@@ -41,6 +41,9 @@ class ChatResponse(BaseModel):
 
     answer: str
     citations: tuple[Citation, ...]
+    follow_up_questions: tuple[str, ...] = Field(
+        description="Complete questions to ask next; only for answered (design §5.4 point 7)."
+    )
     outcome: Outcome
     outcome_reason: OutcomeReason | None = Field(description="None only for answered.")
     turn_id: str

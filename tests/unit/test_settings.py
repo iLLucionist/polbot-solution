@@ -194,3 +194,29 @@ def test_empty_prompt_file_refuses_start(monkeypatch: pytest.MonkeyPatch, tmp_pa
 
     with pytest.raises(ValidationError, match="grounded_prompt"):
         load_settings(CONFIG_FILE, prompt_file, write_outputs(tmp_path, OUTPUTS))
+
+
+def test_settings_read_the_follow_up_limits(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings()
+
+    assert (settings.max_follow_up_questions, settings.max_follow_up_question_chars) == (3, 100)
+
+
+def test_zero_follow_up_questions_is_accepted(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(max_follow_up_questions=0)
+
+    assert settings.max_follow_up_questions == 0
+
+
+def test_negative_number_of_follow_up_questions_refuses_start(
+    make_settings: Callable[..., Settings],
+) -> None:
+    with pytest.raises(ValidationError, match="max_follow_up_questions"):
+        make_settings(max_follow_up_questions=-1)
+
+
+def test_follow_up_question_without_characters_refuses_start(
+    make_settings: Callable[..., Settings],
+) -> None:
+    with pytest.raises(ValidationError, match="max_follow_up_question_chars"):
+        make_settings(max_follow_up_question_chars=0)

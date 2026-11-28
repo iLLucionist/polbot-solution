@@ -1,9 +1,10 @@
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import get_args
 
 import pytest
 from tests.chat_turn import (
+    ANSWER,
     PRINCIPAL,
     QUESTION,
     Fakes,
@@ -20,12 +21,16 @@ from tests.fakes.source_link_provider import FakeSourceLinkProvider
 
 from polbot.auth.access import AccessDenied
 from polbot.auth.principal import Principal
-from polbot.generation.generator import EndStatus
+from polbot.generation.follow_up import FOLLOW_UP_MARKER
+from polbot.generation.generator import EndStatus, TextDelta
 from polbot.services.outcome import OUTCOME_OF_REASON
 from polbot.settings import Settings
 from polbot_contracts.outcome import OutcomeReason
 
 MakeSettings = Callable[..., Settings]
+
+FOLLOW_UPS = ("Wanneer eindigt de proeftijd?", "Kan de proeftijd worden verlengd?")
+FOLLOW_UP_BLOCK = f"\n\n{FOLLOW_UP_MARKER}\n{FOLLOW_UPS[0]}\n{FOLLOW_UPS[1]}"
 
 
 @dataclass
@@ -35,6 +40,15 @@ class Turn:
     fakes: Fakes = field(default_factory=Fakes)
     question: str = QUESTION
     principal: Principal = PRINCIPAL
+
+
+def with_follow_up_block(turn: Turn) -> Turn:
+    """Return the turn with the follow-up block after the text of the model, where it has text."""
+    generator = turn.fakes.generator
+    *texts, end = generator.events
+    events = (*texts, TextDelta(FOLLOW_UP_BLOCK), end) if texts else generator.events
+    with_block = FakeGenerator(events, generator.fails_after, generator.hangs_after)
+    return replace(turn, fakes=replace(turn.fakes, generator=with_block))
 
 
 def denied(reason: AccessDenied) -> Turn:
@@ -156,3 +170,30 @@ def test_read_link_not_in_audit_event(make_settings: MakeSettings) -> None:
     [citation] = only_final(fakes).citations
     assert FakeSourceLinkProvider.READ_LINK_MARKER in citation.url
     assert FakeSourceLinkProvider.READ_LINK_MARKER not in only_event(fakes).model_dump_json()
+
+
+def test_follow_up_block_never_reaches_the_channel(make_settings: MakeSettings) -> None:
+    model_text = ANSWER + FOLLOW_UP_BLOCK
+    settings = make_settings()
+
+    for cut in range(1, len(model_text)):
+        fakes = Fakes(generator=FakeGenerator(model_call(model_text[:cut], model_text[cut:])))
+        run_turn(settings, fakes)
+
+        shown = "".join(fakes.channel.deltas) + only_final(fakes).text
+        assert FOLLOW_UP_MARKER not in shown, cut
+        assert not any(question in shown for question in FOLLOW_UPS), cut
+        assert "".join(fakes.channel.deltas) == ANSWER, cut
+
+
+@pytest.mark.parametrize("reason", TURNS)
+def test_only_an_answered_turn_has_follow_up_questions(
+    reason: OutcomeReason | None, make_settings: MakeSettings
+) -> None:
+    turn = with_follow_up_block(TURNS[reason]())
+
+    run_turn(make_settings(turn_timeout_seconds=1), turn.fakes, turn.question, turn.principal)
+
+    final = only_final(turn.fakes)
+    expected = FOLLOW_UPS if final.outcome == "answered" else ()
+    assert final.follow_up_questions == expected
