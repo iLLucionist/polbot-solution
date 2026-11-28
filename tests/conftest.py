@@ -1,6 +1,12 @@
-"""Shared fixtures: every test starts without the variables the Teams SDK and Azure read."""
+"""Shared fixtures: a clean environment for every test, and valid settings on request."""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 import pytest
+
+from polbot.settings import Settings, read_application_config
 
 # The SDK loads a .env file into the environment on import (design §4.1), so clear
 # everything it or our settings read before each test.
@@ -11,11 +17,41 @@ SDK_AND_AZURE_VARIABLES = [
     "MANAGED_IDENTITY_CLIENT_ID",
     "DANGEROUSLY_ALLOW_UNAUTHENTICATED_REQUESTS",
     "CONTAINER_APP_NAME",
+    "ENVIRONMENT",
 ]
+SETTINGS_VARIABLES = [name.upper() for name in Settings.model_fields]
+
+# Made-up values for what Bicep sets per environment, named as in the outputs file.
+DEPLOYMENT_VALUES: dict[str, Any] = {
+    "tenant_id": "00000000-0000-0000-0000-00000000000b",
+    "allowed_user_object_ids": ("00000000-0000-0000-0000-00000000000c",),
+    "search_endpoint": "https://srch-made-up.search.windows.net",
+    "search_index_name": "made-up-index",
+    "foundry_endpoint": "https://aif-made-up.openai.azure.com/",
+    "chat_deployment_name": "chat-made-up",
+    "embedding_deployment_name": "embed-made-up",
+    "storage_blob_endpoint": "https://stmadeup.blob.core.windows.net/",
+    "orchestrator_identity_client_id": "00000000-0000-0000-0000-00000000000d",
+}
 
 
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Remove the SDK and Azure variables from the environment of one test."""
-    for name in SDK_AND_AZURE_VARIABLES:
+    """Remove the SDK, Azure and settings variables from the environment of one test."""
+    for name in SDK_AND_AZURE_VARIABLES + SETTINGS_VARIABLES:
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def make_settings() -> Callable[..., Settings]:
+    """Return a function that builds valid settings from the real application.yaml.
+
+    Keyword arguments override single values, by field name.
+    """
+    application = read_application_config(Path("config/application.yaml"))
+
+    def make(**overrides: Any) -> Settings:
+        """Build the settings with the overrides applied."""
+        return Settings(**(application | DEPLOYMENT_VALUES | overrides))
+
+    return make

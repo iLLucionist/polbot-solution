@@ -34,6 +34,8 @@ extraPaths = ["apps/orchestrator/src", "corpus/src", "packages/contracts/src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The repository root on the path, so tests import the fakes as tests.fakes.<port>.
+pythonpath = ["."]
 addopts = "--import-mode=importlib -m 'not integration'"
 markers = ["integration: runs against the real sandbox; not run by default"]
 # Warnings the Teams SDK raises about its own preview and deprecated internals.

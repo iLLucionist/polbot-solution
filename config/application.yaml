@@ -48,3 +48,27 @@ searchAnalyzer: nl.microsoft
 # Chunking of the corpus tool: target size and overlap (design §13.4).
 chunkSizeTokens: 600
 chunkOverlapPercent: 10
+
+# Texts the user sees, in Dutch: content, not code (design §5.3, §5.4). One per case
+# that needs its own text; insufficientInformation serves both zero hits and the sentinel.
+# A status update is at most 1,000 characters in Teams (design §6, keuze 2).
+userTexts:
+  status: "Ik zoek in de beleidsdocumenten…"
+  footer: "De brontekst is leidend; controleer bij twijfel het document zelf."
+  insufficientInformation: "De beleidsdocumenten geven geen antwoord op deze vraag."
+  notGrounded: >-
+    Dit antwoord kon niet aan een bron worden gekoppeld. Behandel het als niet
+    onderbouwd en controleer het in het document zelf.
+  blockedNoText: "Ik zie geen vraag in je bericht. Stel je vraag in tekst."
+  blockedQuestionTooLong: "Je vraag is te lang. Maak hem korter en stel hem opnieuw."
+  blockedUnsupportedScope: "PolBot beantwoordt alleen vragen in een 1-op-1-chat. Stel je vraag daar."
+  blockedContentFilterInput: >-
+    Deze vraag kan ik niet beantwoorden: het filter van het taalmodel houdt haar tegen.
+    Kijk in het beleidsdocument zelf of vraag het aan de eigenaar ervan.
+  blockedContentFilterOutput: >-
+    Het antwoord is afgebroken: het filter van het taalmodel hield het tegen. Kijk in
+    het beleidsdocument zelf of vraag het aan de eigenaar ervan.
+  unauthorized: "Je hebt geen toegang tot PolBot."
+  error: "Er ging iets mis bij het beantwoorden van je vraag. Probeer het later opnieuw."
+  errorOutputLimit: >-
+    Het antwoord werd te lang en is niet afgemaakt. Stel een kortere of meer gerichte vraag.

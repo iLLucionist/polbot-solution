@@ -41,8 +41,12 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   `FunctionsToExport` van het manifest.
 - Valkuil: een script met `#Requires -Modules ...` eindigt onder `pwsh -File` (7.7) met exitcode 0, ook na `exit 1`.
   De scripts hebben die regel daarom niet; het manifest eist `powershell-yaml`.
-- `uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`
-  start de app; `curl -s localhost:8000/health/live` geeft `{"status":"ok"}`.
+- `ENVIRONMENT=sandbox uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`
+  start de app; `curl -s localhost:8000/health/live` geeft `{"status":"ok"}`. Het settings-object (sinds C04
+  eenheid A) leest `config/application.yaml`, met `ENVIRONMENT` ook `.local/outputs.<env>.json`, en daarna de
+  omgevingsvariabelen, die beide overschrijven (`HTTP_CHAT_MODE=dev`, `ALLOWED_CHANNELS='["teams_personal","http"]'`;
+  een lijst als JSON). Zonder `ENVIRONMENT` of zonder outputs-bestand weigert de app te starten en noemt hij de
+  ontbrekende velden. Bij het starten logt hij het aantal ID's op de allowlist; nul geeft een waarschuwing.
 
 ## Lokaal: de corpus-tool (sinds C03 eenheid A; geen Azure)
 - `uv run polbot-corpus validate --source ~/Projects/polbot-source-corpus/documents`: sidecars, unieke
@@ -90,8 +94,11 @@ Vooraf: `az login`, en de foundation is uitgerold (de namen komen uit haar outpu
   `colima status` laat zien of hij draait. Met Docker Desktop: open de app.
 - `docker info` laat zien of de engine bereikbaar is.
 - `docker build -f apps/orchestrator/Dockerfile -t orchestrator:local .`
-- `docker run --rm -p 8000:8000 -e CONTAINER_APP_NAME=local orchestrator:local`,
-  daarna `curl -s localhost:8000/health/live`.
+- `docker run --rm -p 8000:8000 -e CONTAINER_APP_NAME=local -e ALLOWED_USER_OBJECT_IDS='[]' -e TENANT_ID=... orchestrator:local`,
+  daarna `curl -s localhost:8000/health/live`. De image heeft geen outputs-bestand: geef de waarden per omgeving
+  mee zoals Bicep ze in Azure zet (`TENANT_ID`, `SEARCH_ENDPOINT`, `SEARCH_INDEX_NAME`, `FOUNDRY_ENDPOINT`,
+  `CHAT_DEPLOYMENT_NAME`, `EMBEDDING_DEPLOYMENT_NAME`, `STORAGE_BLOB_ENDPOINT`, `ORCHESTRATOR_IDENTITY_CLIENT_ID`,
+  `ALLOWED_USER_OBJECT_IDS`); verzonnen waarden volstaan voor de healthcheck. Ontbreekt er een, dan start hij niet.
 - `docker run --rm orchestrator:local id -u` geeft `10001`: geen root.
 - Dezelfde architectuur als Azure: `docker build --platform linux/amd64 ...` en `docker run --platform linux/amd64 ...` (emulatie, ongeveer twee keer zo traag).
 - `docker image prune` ruimt oude lokale images op. Een lokale image gaat nooit naar de registry.

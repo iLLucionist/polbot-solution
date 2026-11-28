@@ -3,13 +3,14 @@
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 
 from polbot.api.health import create_health_router
 from polbot.channels.teams.echo import create_teams_app
 from polbot.channels.teams.guards import check_startup
-from polbot.settings import Settings
+from polbot.settings import Settings, load_settings, log_allowlist_size
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -18,6 +19,8 @@ def create_app(settings: Settings) -> FastAPI:
     Raises:
         StartupRefusedError: In a Container App, when the SDK credentials or options are unsafe.
     """
+    # Say once at startup how many users the allowlist admits (design §7.3).
+    log_allowlist_size(settings)
 
     # The lifespan initialises the SDK, which registers POST /api/messages; not
     # app.start(), which would start a second server (design §4.1). It uses
@@ -39,6 +42,10 @@ def create_app(settings: Settings) -> FastAPI:
 
 
 def create_app_from_environment() -> FastAPI:
-    """Set up logging and read the settings, then build the app; the factory uvicorn calls."""
+    """Set up logging and read the settings, then build the app; the factory uvicorn calls.
+
+    The paths are relative to the working folder: the repository root locally, /app
+    in the image, where the Dockerfile puts `config/` at the same place.
+    """
     logging.basicConfig(level=logging.INFO)
-    return create_app(Settings())
+    return create_app(load_settings(Path("config/application.yaml"), Path(".local")))

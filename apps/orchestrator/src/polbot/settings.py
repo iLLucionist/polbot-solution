@@ -1,20 +1,179 @@
-"""Settings of the orchestrator: one object, read from the environment at startup."""
+"""Settings of the orchestrator: one object, read and validated once at startup (design §12.1).
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+The values come from three places, the later overriding the earlier:
+`config/application.yaml`, locally `.local/outputs.<env>.json`, and environment
+variables. A value has the same name everywhere, in the spelling of the place:
+`searchIndexName` in YAML and JSON, `search_index_name` here, `SEARCH_INDEX_NAME`
+in the environment. No other code reads an environment variable or a config file.
+"""
+
+import json
+import logging
+from pathlib import Path
+from typing import Any, Literal, Self, cast
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
+from pydantic.alias_generators import to_snake
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+
+from polbot_contracts.channel import Channel
+
+logger = logging.getLogger(__name__)
+
+
+class UserTexts(BaseModel):
+    """The Dutch texts a user sees, one per case of design §5.3 that needs its own text."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    status: str = Field(min_length=1)
+    footer: str = Field(min_length=1)
+    insufficient_information: str = Field(min_length=1)
+    not_grounded: str = Field(min_length=1)
+    blocked_no_text: str = Field(min_length=1)
+    blocked_question_too_long: str = Field(min_length=1)
+    blocked_unsupported_scope: str = Field(min_length=1)
+    blocked_content_filter_input: str = Field(min_length=1)
+    blocked_content_filter_output: str = Field(min_length=1)
+    unauthorized: str = Field(min_length=1)
+    error: str = Field(min_length=1)
+    error_output_limit: str = Field(min_length=1)
 
 
 class Settings(BaseSettings):
-    """Settings read once at startup and passed to `create_app`.
+    """All settings of the orchestrator; created once at startup and passed on.
 
-    Each field comes from the environment variable of the same name in capitals.
+    Each field also comes from the environment variable of the same name in capitals.
     """
 
-    model_config = SettingsConfigDict(frozen=True)
+    # application.yaml also holds keys for Bicep and the corpus tool; they are ignored here.
+    # A refused start names the fields, not their values: the log must not show the allowlist.
+    model_config = SettingsConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True)
 
-    # Azure sets CONTAINER_APP_NAME in every Container App, so outside Azure it is empty.
+    # Who may ask, and through which channel (design §7.3, §5.2). allowed_user_object_ids
+    # has no default: a missing list refuses the start, an empty list admits the whole tenant.
+    authorization_mode: Literal["static"]
+    http_chat_mode: Literal["off", "dev"]
+    allowed_channels: tuple[Channel, ...]
+    tenant_id: str
+    allowed_user_object_ids: tuple[str, ...]
+    builder_object_id: str | None = None
+
+    # Limits of one turn (design §5.6, §6 keuze 10) and the validity of a read link (§13.7).
+    max_question_chars: PositiveInt
+    turn_timeout_seconds: PositiveInt
+    max_output_tokens: PositiveInt
+    source_link_ttl_hours: PositiveInt
+
+    # Model and retrieval (design §5.2, §17). reasoning_effort is sent only when set.
+    reasoning_effort: str | None = None
+    embedding_dimensions: PositiveInt
+    search_candidates: PositiveInt
+    top_k: PositiveInt
+    max_chunks_per_source: PositiveInt
+
+    # Per environment: endpoints, names and the identity (design §12.1, §12.2).
+    search_endpoint: str
+    search_index_name: str
+    foundry_endpoint: str
+    chat_deployment_name: str
+    embedding_deployment_name: str
+    storage_blob_endpoint: str
+    orchestrator_identity_client_id: str
+
+    # Texts for the user.
+    user_texts: UserTexts
+
+    # Set by Azure: the image tag by Bicep (design §12.1), CONTAINER_APP_NAME in every
+    # Container App. Outside Azure both are empty.
+    image_tag: str | None = None
     container_app_name: str | None = None
 
     @property
     def in_container_app(self) -> bool:
         """Return whether the app runs in an Azure Container App."""
         return self.container_app_name is not None
+
+    @model_validator(mode="after")
+    def refuse_dev_chat_mode_in_container_app(self) -> Self:
+        """Refuse `httpChatMode=dev` in a Container App: /v1/chat would answer without a token."""
+        if self.http_chat_mode == "dev" and self.in_container_app:
+            raise ValueError("httpChatMode=dev is refused inside a Container App")
+        return self
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Let an environment variable override the values from the files; read no .env file.
+
+        The values from the files arrive as arguments (`init_settings`).
+        """
+        return (env_settings, init_settings)
+
+
+class LocalEnvironment(BaseSettings):
+    """The environment whose outputs file the app reads; set only on a workstation."""
+
+    environment: str | None = None
+
+
+def snake_case_keys(values: dict[str, Any]) -> dict[str, Any]:
+    """Return the values with every key in snake_case, also the keys of nested mappings."""
+    return {
+        to_snake(key): snake_case_keys(cast(dict[str, Any], value))
+        if isinstance(value, dict)
+        else value
+        for key, value in values.items()
+    }
+
+
+def read_application_config(path: Path) -> dict[str, Any]:
+    """Read `application.yaml` into values keyed by field name."""
+    return snake_case_keys(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+def read_outputs(path: Path) -> dict[str, Any]:
+    """Read an outputs file into values keyed by field name.
+
+    A name occurs in one section only, so the sections `environment`, `foundation`
+    and `app` are read as one set of names (design §12.2).
+    """
+    sections: dict[str, dict[str, Any]] = json.loads(path.read_text(encoding="utf-8"))
+    names = {name: value for section in sections.values() for name, value in section.items()}
+    return snake_case_keys(names)
+
+
+def load_settings(config_file: Path, outputs_folder: Path) -> Settings:
+    """Read the config file, the outputs file of `ENVIRONMENT` if set, and the environment.
+
+    Raises:
+        pydantic.ValidationError: When a value is missing or invalid, or the
+            combination is refused.
+    """
+    # The files first; on a workstation the outputs file adds the values Bicep sets in Azure.
+    values = read_application_config(config_file)
+    environment = LocalEnvironment().environment
+    if environment is not None:
+        values |= read_outputs(outputs_folder / f"outputs.{environment}.json")
+
+    # Environment variables override both, then everything is validated at once.
+    return Settings(**values)
+
+
+def log_allowlist_size(settings: Settings) -> None:
+    """Log the number of object IDs on the allowlist, never the IDs (design §7.3).
+
+    An empty list admits every user of the tenant, so it is logged as a warning.
+    """
+    count = len(settings.allowed_user_object_ids)
+    if count == 0:
+        logger.warning("allowlist is empty: every user in the tenant may ask")
+    else:
+        logger.info("allowlist holds %d object IDs", count)

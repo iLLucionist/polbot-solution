@@ -1,7 +1,7 @@
 [project]
 name = "polbot-contracts"
 version = "0.1.0"
-description = "PolBot shared schemas: the sidecar, the chunk and the index document (design §8, §13.4)."
+description = "PolBot shared schemas: the sidecar, the chunk, the index document and the audit event (design §8, §13.4, §15.1)."
 requires-python = ">=3.13"
 dependencies = ["pydantic>=2.14.4"]
 

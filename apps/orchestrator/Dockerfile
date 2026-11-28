@@ -13,11 +13,15 @@ WORKDIR /app
 
 # Dependencies first, from the lock file, so a change in the code reuses this layer.
 COPY pyproject.toml uv.lock .python-version ./
+# The orchestrator depends on the workspace member polbot-contracts: without its
+# pyproject.toml, uv sync --frozen reports "Distribution not found".
 COPY apps/orchestrator/pyproject.toml apps/orchestrator/
+COPY packages/contracts/pyproject.toml packages/contracts/
 RUN uv sync --frozen --no-dev --package polbot-orchestrator --no-install-workspace
 
-# Then the orchestrator itself, installed and compiled into the same environment:
+# Then the orchestrator and the contracts, installed and compiled into the same environment:
 # not editable, because the user without root rights cannot write __pycache__ in /app.
+COPY packages/contracts/src packages/contracts/src
 COPY apps/orchestrator/src apps/orchestrator/src
 RUN uv sync --frozen --no-dev --package polbot-orchestrator --no-editable
 ENV PATH="/app/.venv/bin:$PATH"
