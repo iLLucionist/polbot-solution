@@ -17,7 +17,7 @@ het account van de bouwer. Daarna zijn vijf vervolgknoppen aangeklikt (21:45–2
 |---|---|
 | Client | Teams in de browser (`teams.cloud.microsoft`), niet Teams desktop |
 | Wie typte | Claude, in de browser van de Claude-app; de bouwer was zelf aangemeld |
-| Image | `6794f87`; `main` staat op `74bf2e5`, dat alleen `ContainerAppReadiness.psm1` en zijn test wijzigt |
+| Image | `6794f87`; `main` stond op `0bae147`. Sinds de image zijn alleen `ContainerAppReadiness.psm1`, zijn test en `CLAUDE.md` gewijzigd, geen code van de app |
 | Model | `gpt-5.4-mini` |
 | Prompt | `accce19a4664` |
 | Index en corpus | `polbot-corpus`, corpuscommit `12c5cc8` |
