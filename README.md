@@ -1,8 +1,24 @@
-# PolBot – solution
+<h1><img src="assets/logo/polbot.svg" alt="" width="40" align="top"> PolBot</h1>
 
-De code van PolBot: de orchestrator (een Teams-bot op Azure), de corpustool, de
-infrastructuur en de deployscripts. Het ontwerp en de backlog staan in de
-repository `polbot-design`.
+> **Work in progress.** PolBot is in opbouw (milestone M0). Wat hier staat
+> werkt nog niet volledig en kan nog veranderen.
+
+PolBot is een chatbot in Microsoft Teams waaraan medewerkers vragen stellen
+over het beleid van hun organisatie. Beleid staat vaak verspreid over veel
+documenten op veel plekken; PolBot zoekt in al die documenten tegelijk en
+brengt de relevante stukken samen in één antwoord.
+
+- Antwoorden komen alleen uit goedgekeurde beleidsdocumenten, met een link naar
+  elke bron.
+- Staat het antwoord niet in het beleid, of spreken bronnen elkaar tegen, dan
+  zegt PolBot dat in plaats van iets te verzinnen.
+- Een medewerker ziet alleen antwoorden uit documenten waar die toegang toe
+  heeft.
+
+PolBot is turnkey: een organisatie rolt het vanuit Git uit in de eigen Azure-
+en Microsoft 365-omgeving, met eigen documenten. Deze repository bevat de
+orchestrator, de corpustool, de infrastructuur en de deployscripts. Het ontwerp
+en de backlog staan in de repository `polbot-design`.
 
 ## Uitrollen
 
