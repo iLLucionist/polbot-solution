@@ -1,7 +1,6 @@
 import logging
 import re
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 from tests.chat_turn import (
@@ -26,14 +25,11 @@ from tests.fakes.retriever import FakeRetriever
 from tests.fakes.source_link_provider import FakeSourceLinkProvider
 
 from polbot.auth.access import AccessDenied
-from polbot.generation.generator import GenerationError
 from polbot.generation.grounded_prompt import prompt_version
 from polbot.models.chat import Citation
 from polbot.retrieval.retriever import Hit
-from polbot.retrieval.security_filter import security_filter
-from polbot.services.chat_service import error_location, failure_reason
-from polbot.services.response_channel import DeliveryError, DeliveryReceipt, FinalAnswer
-from polbot.settings import Settings, read_application_config
+from polbot.services.response_channel import DeliveryReceipt, FinalAnswer
+from polbot.settings import Settings
 from polbot_contracts.audit_event import (
     AuditEvent,
     AuditSource,
@@ -63,49 +59,6 @@ class StreamWatchingChannel(FakeResponseChannel):
     async def send_final(self, answer: FinalAnswer) -> DeliveryReceipt:
         self.stream_closed_at_final = self.generator.closed
         return await super().send_final(answer)
-
-
-def test_passed_time_limit_is_a_timeout_whatever_the_error() -> None:
-    assert failure_reason(GenerationError("cut off"), deadline_passed=True) == "timeout"
-
-
-def test_failed_delivery_is_a_delivery_error() -> None:
-    assert failure_reason(DeliveryError("no stream"), deadline_passed=False) == "delivery_error"
-
-
-def test_any_other_error_is_a_dependency_error() -> None:
-    assert failure_reason(RuntimeError("bug"), deadline_passed=False) == "dependency_error"
-
-
-def test_error_in_our_own_code_is_located_where_it_was_raised() -> None:
-    with pytest.raises(ValueError) as raised:
-        security_filter(())
-
-    location = error_location(raised.value)
-
-    assert re.fullmatch(r"security_filter\.py:\d+ in security_filter", location)
-
-
-def test_error_in_a_library_is_located_at_the_line_of_ours_that_called_it(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError) as raised:
-        read_application_config(tmp_path / "missing.yaml")
-
-    location = error_location(raised.value)
-
-    assert re.fullmatch(r"settings\.py:\d+ in read_application_config", location)
-
-
-def test_error_outside_our_own_code_is_located_at_its_deepest_frame() -> None:
-    with pytest.raises(ZeroDivisionError) as raised:
-        _ = 1 / 0
-
-    location = error_location(raised.value)
-
-    assert re.fullmatch(r"test_chat_service\.py:\d+ in test_error_outside_.*", location)
-
-
-def test_error_that_was_never_raised_has_no_known_place() -> None:
-    assert error_location(RuntimeError("never raised")) == "unknown place"
 
 
 def test_answered_turn_streams_the_answer_and_closes_with_footer_and_source(

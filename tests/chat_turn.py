@@ -100,15 +100,9 @@ def counted_ids() -> Callable[[], str]:
     return lambda: f"id-{next(numbers)}"
 
 
-def run_turn(
-    settings: Settings,
-    fakes: Fakes,
-    question: str = QUESTION,
-    principal: Principal = PRINCIPAL,
-    conversation_id: str | None = None,
-) -> str:
-    """Run one turn of a `ChatService` on the fakes and return what `handle` returns."""
-    service = ChatService(
+def make_service(settings: Settings, fakes: Fakes) -> ChatService:
+    """Return a `ChatService` on the fakes, with a ticking clock and counted IDs."""
+    return ChatService(
         settings,
         fakes.authorization,
         fakes.retriever,
@@ -118,6 +112,17 @@ def run_turn(
         now=ticking_clock(),
         new_id=counted_ids(),
     )
+
+
+def run_turn(
+    settings: Settings,
+    fakes: Fakes,
+    question: str = QUESTION,
+    principal: Principal = PRINCIPAL,
+    conversation_id: str | None = None,
+) -> str:
+    """Run one turn of a `ChatService` on the fakes and return what `handle` returns."""
+    service = make_service(settings, fakes)
     return asyncio.run(service.handle(principal, question, fakes.channel, conversation_id))
 
 

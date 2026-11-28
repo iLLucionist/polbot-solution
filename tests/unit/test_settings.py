@@ -220,3 +220,14 @@ def test_follow_up_question_without_characters_refuses_start(
 ) -> None:
     with pytest.raises(ValidationError, match="max_follow_up_question_chars"):
         make_settings(max_follow_up_question_chars=0)
+
+
+def test_settings_read_turn_execution_from_application_yaml(
+    make_settings: Callable[..., Settings],
+) -> None:
+    assert make_settings().turn_execution == "background"
+
+
+def test_unknown_turn_execution_refuses_start(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="turn_execution"):
+        make_settings(turn_execution="later")

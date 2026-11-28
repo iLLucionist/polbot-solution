@@ -22,6 +22,10 @@ from polbot_contracts.channel import Channel
 
 logger = logging.getLogger(__name__)
 
+# How the Teams adapter runs a turn: as a task that outlives the handler, or inside the
+# handler (design §6, keuze 10).
+TurnExecution = Literal["background", "inline"]
+
 
 class UserTexts(BaseModel):
     """The Dutch texts a user sees, one per case of design §5.3 that needs its own text."""
@@ -60,6 +64,9 @@ class Settings(BaseSettings):
     tenant_id: str
     allowed_user_object_ids: tuple[str, ...]
     builder_object_id: str | None = None
+
+    # How the Teams adapter runs a turn; the outcome of the 15-second trial of C00.
+    turn_execution: TurnExecution
 
     # Limits of one turn (design §5.6, §6 keuze 10) and the validity of a read link (§13.7).
     max_question_chars: PositiveInt

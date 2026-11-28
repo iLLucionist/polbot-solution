@@ -16,7 +16,7 @@ from polbot.audit.sink import AuditSink
 from polbot.auth.authorization import StaticAuthorizationService
 from polbot.auth.static_entitlement_resolver import StaticEntitlementResolver
 from polbot.azure_clients import AzureClients, close_clients, create_clients
-from polbot.channels.teams.echo import create_teams_app
+from polbot.channels.teams.adapter import create_teams_app
 from polbot.channels.teams.guards import check_startup
 from polbot.generation.model_adapter import ResponsesGenerator
 from polbot.retrieval.blob_source_links import BlobSourceLinkProvider
