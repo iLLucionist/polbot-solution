@@ -2,6 +2,10 @@
 .env*
 .local/
 
+# Environment config holds tenant values: local, written by init-environment.ps1 (design §12.4)
+config/environments/*.yaml
+!config/environments/example.yaml
+
 # Generated
 infra/.generated/
 build/

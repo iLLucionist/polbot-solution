@@ -62,7 +62,11 @@ image-tag is de korte commit-hash op een schone werkmap (`git rev-parse --short 
 1. **Omgevingsconfiguratie.**
    `pwsh ./scripts/init-environment.ps1 -Environment sandbox` vraagt tenant,
    subscription en je object ID zelf op, vraagt de rest met een voorstel en schrijft
-   `config/environments/sandbox.yaml` na bevestiging. Commit het bestand.
+   `config/environments/sandbox.yaml` na bevestiging. Het bestand is lokaal en staat
+   niet in Git; `config/environments/example.yaml` toont de sleutels. Neem je een
+   bestaande omgeving over, kopieer dan haar bestand naar `config/environments/` in
+   plaats van dit script te draaien, en sla stap 4 en 5 over: een tweede registratie
+   maakt een tweede bot.
 2. **Foundation.** `pwsh ./scripts/deploy-foundation.ps1 -Environment sandbox -WhatIf`,
    daarna zonder `-WhatIf`: resourcegroep, registry, identiteit, Log Analytics,
    Container Apps-omgeving en Key Vault met hun rollen. Weigert de regio nieuwe
@@ -82,9 +86,10 @@ image-tag is de korte commit-hash op een schone werkmap (`git rev-parse --short 
    zet `CLIENT_SECRET` uit `.env` in Key Vault, drukt alleen het ID af en verwijdert
    `.env`. Noteer de vervaldatum van het secret (twee jaar; in
    `polbot-design/docs/NOTES.md`, N-02).
-6. **Commit `sandbox.yaml`** met de twee ID's.
-7. **App opnieuw uitrollen.** `deploy-app.ps1` met `-WhatIf` en daarna zonder, op een
-   nieuwe commit: de Container App krijgt `CLIENT_ID` en `TENANT_ID` en verwijst naar
+6. **Bewaar `sandbox.yaml`** met de twee ID's. Het staat niet in Git: zonder het
+   bestand registreert een volgende run van `register-bot.ps1` een tweede bot.
+7. **App opnieuw uitrollen.** `deploy-app.ps1` met `-WhatIf` en daarna zonder: de
+   Container App krijgt `CLIENT_ID` en `TENANT_ID` en verwijst naar
    het secret in de vault, en Bicep neemt de botresource en het Teams-kanaal over.
 8. **Controleren.** `teams app doctor <teamsAppId>` meldt `No issues found`.
 9. **Gegevens van de app.** `config/teams-app.yaml` bevat ontwikkelaar, korte en

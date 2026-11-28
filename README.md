@@ -22,6 +22,20 @@ en de backlog staan in de repository `polbot-design`.
 
 ## Uitrollen
 
+Eerst de omgevingsconfiguratie. Git heeft daarvan een voorbeeld:
+`config/environments/example.yaml`, met alle sleutels en plaatshouders. Het echte
+bestand, `config/environments/<omgeving>.yaml`, bevat de waarden van de tenant en
+staat daarom niet in Git. In een verse clone maakt dit commando het, met dezelfde
+sleutels als het voorbeeld; tenant, subscription en je object ID zoekt het zelf op:
+
+```bash
+pwsh ./scripts/init-environment.ps1 -Environment sandbox
+```
+
+Neem je een omgeving over die al bestaat, kopieer dan haar bestand naar
+`config/environments/`. Draai de registratie van de bot (`register-bot.ps1`) dan niet
+opnieuw: met een leeg `botClientId` maakt die een tweede bot.
+
 Eén commando rolt een omgeving uit, vanaf een gecommitte werkmap:
 
 ```bash

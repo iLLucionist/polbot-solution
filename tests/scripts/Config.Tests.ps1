@@ -145,8 +145,9 @@ Describe 'Get-EnvironmentConfigError' {
             ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
     }
 
-    It 'finds nothing wrong in the sandbox file of the repository' {
-        $config = Get-ConfigFile -Path 'environments/sandbox.yaml'
+    # The real environment file is local and not in Git (design §12.4); the example is, and must keep up.
+    It 'finds nothing wrong in the example file of the repository' {
+        $config = Get-ConfigFile -Path 'environments/example.yaml'
         $naming = Get-ConfigFile -Path 'naming.yaml'
 
         $problems = @(Get-EnvironmentConfigError -Config $config -Naming $naming -Environment 'sandbox')

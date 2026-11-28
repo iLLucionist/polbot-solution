@@ -1,0 +1,26 @@
+# Example of config/environments/<env>.yaml, with placeholder values (design §12.4).
+# The real file of an environment is local and not in Git. Create it with
+# scripts/init-environment.ps1 -Environment <env>; take over an existing environment
+# by copying its file, because register-bot.ps1 registers a new bot when botClientId
+# is empty. Every key below is one that Bicep or the scripts read.
+tenantId: 00000000-0000-0000-0000-000000000000
+subscriptionId: 00000000-0000-0000-0000-000000000000
+resourceGroup: rg-polbot-poc-neu-01
+builderObjectId: 00000000-0000-0000-0000-000000000000
+primaryRegion: northeurope
+aiRegion: swedencentral
+searchRegion: swedencentral
+corpusPath: ../polbot-source-corpus
+alertEmails:
+- alerts@example.com
+botClientId: ""
+teamsAppId: ""
+allowedUserObjectIds:
+- 00000000-0000-0000-0000-000000000000
+searchSku: basic
+searchIndexName: polbot-corpus
+minReplicas: 1
+maxReplicas: 1
+cpu: "0.25"
+memory: 0.5Gi
+appLogRetentionDays: 30

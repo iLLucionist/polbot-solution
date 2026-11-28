@@ -17,6 +17,14 @@ en dus een nieuwe resource naast de oude: kies de vorm vóór de eerste uitrol v
 De actuele namen staan in `config/environments/sandbox.yaml` en in de outputs van de
 uitrol. Draai alles vanuit `~/Projects/polbot-solution`.
 
+`config/environments/sandbox.yaml` is lokaal en staat niet in Git (design §12.4): het bevat de
+waarden van de tenant. Git heeft `config/environments/example.yaml`, met dezelfde sleutels en
+plaatshouders. Een verse clone heeft het bestand niet, en zonder het bestand compileren
+`foundation.bicep` en `app.bicep` niet. Een nieuwe omgeving maak je met
+`pwsh ./scripts/init-environment.ps1 -Environment sandbox`. Een bestaande omgeving neem je over door
+haar bestand te kopiëren, niet door de registratie opnieuw te draaien: `register-bot.ps1` registreert
+een tweede bot zolang `botClientId` leeg is, en een nieuw bestand van `init-environment.ps1` heeft het leeg.
+
 `switch-region.ps1` weigert te starten zolang de resourcegroep een Container App bevat:
 het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 
@@ -257,7 +265,8 @@ Vooraf: `teams login` en `az login` op dezelfde tenant (`teams status`), en de a
   alleen het ID van het secret af en verwijdert `.env`. Met `-WhatIf` leest het het bestand en verandert het niets. De naam
   van de vault komt uit de output `keyVaultName` van de foundation: ontbreekt die, draai dan eerst `deploy-foundation.ps1`.
   Hetzelfde script bij rouleren en na een teardown.
-- Daarna `config/environments/sandbox.yaml` committen en `deploy-app.ps1` draaien.
+- Daarna `deploy-app.ps1` draaien. `config/environments/sandbox.yaml` staat niet in Git: bewaar het, want met een
+  lege `botClientId` registreert een volgende run van `register-bot.ps1` een tweede bot.
 - Vervaldatum van het secret, voor N-02: `az ad app credential list --id <botClientId> --query "[].endDateTime" -o tsv`
 - Installatielink opnieuw: `teams app get <teamsAppId> --install-link`
 - Terug: `az bot delete --name <botClientId> --resource-group rg-polbot-poc-neu-01`, `az ad app delete --id <botClientId>`,
