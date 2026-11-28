@@ -5,11 +5,11 @@
  */
 import type { ChatAnswer } from '#lib/contracts/chat.ts';
 import type { Graph } from '#lib/contracts/graph.ts';
-import type { SearchTrace } from '#lib/contracts/search-trace.ts';
+import type { TraceMessage } from '#lib/contracts/search-trace.ts';
 import * as httpApi from '#lib/api/http-api.ts';
 
-/** Called with every trace that arrives. */
-export type TraceHandler = (trace: SearchTrace) => void;
+/** Called with every trace that arrives, in the message that names its kind. */
+export type TraceHandler = (message: TraceMessage) => void;
 
 /** What the page asks of the outside world. */
 export interface LiveViewApi {

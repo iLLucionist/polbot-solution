@@ -25,7 +25,7 @@ answer below it (design §4.3). It only composes.
 				(graph) => view.setGraph(graph),
 				(error: unknown) => console.error('liveview: graph not loaded', error)
 			);
-			return api.onTrace((trace) => view.receive(trace, prefersReducedMotion.current));
+			return api.onTrace((message) => view.receive(message, prefersReducedMotion.current));
 		});
 		return () => void stopping.then((stop) => stop());
 	});

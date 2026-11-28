@@ -8,9 +8,8 @@ The only file that knows `3d-force-graph` and `three`.
 	import type { Attachment } from 'svelte/attachments';
 	import { Mesh, MeshBasicMaterial, TorusGeometry } from 'three';
 
-	import type { Graph, NodeKind } from '#lib/contracts/graph.ts';
+	import type { EdgeKind, Graph, NodeKind } from '#lib/contracts/graph.ts';
 	import type { Frame } from '#lib/core/frames.ts';
-	import { viewLinks, type ViewLinkKind } from '#lib/core/graph-index.ts';
 
 	let { graph, frame }: { graph: Graph; frame: Frame | null } = $props();
 
@@ -23,10 +22,16 @@ The only file that knows `3d-force-graph` and `three`.
 	interface CanvasLink {
 		source: string;
 		target: string;
-		kind: ViewLinkKind;
+		kind: EdgeKind;
 	}
-	type Colours = Record<NodeKind | 'background' | 'dim' | 'link' | 'travelled' | 'fetched', string>;
+	type Colours = Record<
+		NodeKind | 'background' | 'dim' | 'skipped' | 'link' | 'travelled' | 'fetched',
+		string
+	>;
 	type End = string | number | NodeObject | undefined;
+
+	// The share of an edge a dot moves per drawn frame; negative runs it from target to source
+	const particleSpeed = 0.02;
 
 	const sizes: Record<NodeKind, number> = {
 		document: 6,
@@ -56,6 +61,7 @@ The only file that knows `3d-force-graph` and `three`.
 			topic: read('topic'),
 			background: read('background'),
 			dim: read('dim'),
+			skipped: read('skipped'),
 			link: read('link'),
 			travelled: read('travelled'),
 			fetched: read('fetched')
@@ -72,25 +78,38 @@ The only file that knows `3d-force-graph` and `three`.
 		}
 		const palette = colours;
 		const lit = new Set(current?.lit ?? []);
+		const skipped = new Set(current?.skipped ?? []);
 		const fetched = new Set(current?.fetched ?? []);
-		const travelled = new Set(
-			(current?.edges ?? []).map((edge) => `${edge.source}>${edge.target}`)
+		// Each travelled edge, and whether the step went against it, so its dots run backwards
+		const travelled = new Map(
+			(current?.edges ?? []).map((edge) => [`${edge.source}>${edge.target}`, edge.reversed])
 		);
 		const isTravelled = (source: End, target: End) =>
 			travelled.has(`${endId(source)}>${endId(target)}`);
+		const isReversed = (source: End, target: End) =>
+			travelled.get(`${endId(source)}>${endId(target)}`) === true;
 		const isShown = (node: NodeObject) => current === null || lit.has(String(node.id));
 		const kindOf = (node: NodeObject) => kinds.get(String(node.id)) ?? 'section';
+		const colourOf = (node: NodeObject) => {
+			if (skipped.has(String(node.id))) {
+				return palette.skipped;
+			}
+			return isShown(node) ? palette[kindOf(node)] : palette.dim;
+		};
 
 		for (const [id, ring] of rings) {
 			ring.visible = fetched.has(id);
 		}
 		canvas
-			.nodeColor((node) => (isShown(node) ? palette[kindOf(node)] : palette.dim))
+			.nodeColor(colourOf)
 			.nodeVal((node) => sizes[kindOf(node)] * (lit.has(String(node.id)) ? 3 : 1))
 			.linkColor((link) =>
 				isTravelled(link.source, link.target) ? palette.travelled : palette.link
 			)
-			.linkDirectionalParticles((link) => (isTravelled(link.source, link.target) ? 4 : 0));
+			.linkDirectionalParticles((link) => (isTravelled(link.source, link.target) ? 4 : 0))
+			.linkDirectionalParticleSpeed((link) =>
+				isReversed(link.source, link.target) ? -particleSpeed : particleSpeed
+			);
 	}
 
 	// The layout is computed before the first picture and never runs again: it restarts only on
@@ -115,7 +134,6 @@ The only file that knows `3d-force-graph` and `three`.
 				return ring;
 			})
 			.linkDirectionalParticleWidth(2)
-			.linkDirectionalParticleSpeed(0.02)
 			.warmupTicks(300)
 			.cooldownTicks(0)
 			.graphData(data);
@@ -125,7 +143,11 @@ The only file that knows `3d-force-graph` and `three`.
 		// Copies of the graph, and one ring per node from a shared shape, hidden until fetched
 		colours = readColours(element);
 		const nodes: CanvasNode[] = graph.nodes.map(({ id, kind, label }) => ({ id, kind, label }));
-		const links: CanvasLink[] = viewLinks(graph).map((link) => ({ ...link }));
+		const links: CanvasLink[] = graph.edges.map(({ source, target, kind }) => ({
+			source,
+			target,
+			kind
+		}));
 		kinds = new Map(nodes.map((node): [string, NodeKind] => [node.id, node.kind]));
 		const ringGeometry = new TorusGeometry(9, 0.7, 8, 32);
 		const ringMaterial = new MeshBasicMaterial({ color: colours.fetched });

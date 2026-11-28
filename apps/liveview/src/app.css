@@ -11,13 +11,14 @@
 
 	/* The kinds of node; the canvas reads these too */
 	--colour-document: #7d8bab;
-	--colour-chapter: #56617d;
+	--colour-chapter: #5fc4c8;
 	--colour-section: #4f9ae8;
 	--colour-concept: #f0a83c;
 	--colour-topic: #a979e6;
 
-	/* The playback: unlit nodes, edges, a travelled edge and the ring of a fetched section */
+	/* The playback: unlit and skipped nodes, edges, a travelled edge and the ring of a fetched section */
 	--colour-dim: #2c3347;
+	--colour-skipped: #b0524f;
 	--colour-link: #39435f;
 	--colour-travelled: #fff1b8;
 	--colour-fetched: #5ee39b;

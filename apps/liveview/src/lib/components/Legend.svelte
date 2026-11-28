@@ -16,6 +16,7 @@ Draws the legend: what a colour, a ring and the moving dots on an edge mean.
 		<li><span class="dot" style:background="var(--colour-{kind.colour})"></span>{kind.label}</li>
 	{/each}
 	<li><span class="dot dim"></span>Niet geraakt (tijdens een zoekstap)</li>
+	<li><span class="dot skipped"></span>Overgeslagen: hangt aan te veel secties</li>
 	<li><span class="ring"></span>Opgehaald: Search koos of trof deze sectie</li>
 	<li><span class="travelled"></span>De stap liep over dit verband</li>
 </ul>
@@ -48,6 +49,10 @@ Draws the legend: what a colour, a ring and the moving dots on an edge mean.
 
 	.dim {
 		background: var(--colour-dim);
+	}
+
+	.skipped {
+		background: var(--colour-skipped);
 	}
 
 	.ring {

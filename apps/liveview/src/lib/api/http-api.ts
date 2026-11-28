@@ -6,7 +6,7 @@ import { address, liveViewBase } from '#lib/api/addresses.ts';
 import type { TraceHandler } from '#lib/api/source.ts';
 import type { ChatAnswer } from '#lib/contracts/chat.ts';
 import type { Graph } from '#lib/contracts/graph.ts';
-import type { SearchTrace } from '#lib/contracts/search-trace.ts';
+import type { GraphTrace, LinkTrace } from '#lib/contracts/search-trace.ts';
 
 /**
  * Return the graph from `/liveview/api/graph`.
@@ -28,10 +28,27 @@ export async function loadGraph(): Promise<Graph> {
  */
 export function onTrace(handler: TraceHandler): () => void {
 	const source = new EventSource(address(liveViewBase(), 'events'));
-	source.onmessage = (event: MessageEvent<string>) => {
-		handler(JSON.parse(event.data) as SearchTrace);
-	};
+	listenForTraces(source, handler);
 	return () => source.close();
+}
+
+/**
+ * Call `handler` with every message named `graph` or `links` that `source` receives.
+ *
+ * The route names each message after its trace (design §4.3, "Wat de routes sturen"). An
+ * unnamed message arrives as `message`, which is not listened to: it is not a trace.
+ */
+export function listenForTraces(source: EventTarget, handler: TraceHandler): void {
+	source.addEventListener('graph', (event) => {
+		if (event instanceof MessageEvent) {
+			handler({ name: 'graph', trace: JSON.parse(String(event.data)) as GraphTrace });
+		}
+	});
+	source.addEventListener('links', (event) => {
+		if (event instanceof MessageEvent) {
+			handler({ name: 'links', trace: JSON.parse(String(event.data)) as LinkTrace });
+		}
+	});
 }
 
 /**

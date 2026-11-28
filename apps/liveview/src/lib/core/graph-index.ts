@@ -1,15 +1,5 @@
 /** Pure lookups on the graph that the frames and the drawing need. */
-import type { EdgeKind, Graph } from '#lib/contracts/graph.ts';
-
-/** The kind of a drawn link: an edge of the graph, or a section or chapter in its document. */
-export type ViewLinkKind = EdgeKind | 'in_document';
-
-/** One link the canvas draws. */
-export interface ViewLink {
-	readonly source: string;
-	readonly target: string;
-	readonly kind: ViewLinkKind;
-}
+import type { Graph } from '#lib/contracts/graph.ts';
 
 /** Return the section of every chunk the graph knows. */
 export function sectionOfChunk(graph: Graph): ReadonlyMap<string, string> {
@@ -21,14 +11,30 @@ export function sectionOfChunk(graph: Graph): ReadonlyMap<string, string> {
 }
 
 /**
- * Return the links to draw: every edge, plus a link from each section and chapter to its
- * document, which the graph has no edge for (design §13.8), so a document draws as a cluster.
+ * Return the document of every section and chapter, found over `part_of`.
+ *
+ * A section reaches its document directly or through its chapter (design §13.8); the page
+ * draws no link of its own for it. A node that reaches no document is left out.
  */
-export function viewLinks(graph: Graph): readonly ViewLink[] {
-	const toDocument = graph.nodes.flatMap((node): ViewLink[] =>
-		node.document_id === null
-			? []
-			: [{ source: node.id, target: node.document_id, kind: 'in_document' }]
+export function documentOf(graph: Graph): ReadonlyMap<string, string> {
+	const kinds = new Map(graph.nodes.map((node) => [node.id, node.kind]));
+	const partOf = new Map(
+		graph.edges
+			.filter((edge) => edge.kind === 'part_of')
+			.map((edge): [string, string] => [edge.source, edge.target])
 	);
-	return [...graph.edges, ...toDocument];
+
+	// Up from a section to its chapter, and from there, or from the section, to the document
+	const documents = new Map<string, string>();
+	for (const node of graph.nodes) {
+		const parent = partOf.get(node.id);
+		if (parent === undefined) {
+			continue;
+		}
+		const document = kinds.get(parent) === 'chapter' ? partOf.get(parent) : parent;
+		if (document !== undefined && kinds.get(document) === 'document') {
+			documents.set(node.id, document);
+		}
+	}
+	return documents;
 }

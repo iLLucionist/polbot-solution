@@ -1,9 +1,9 @@
 /**
  * The knowledge graph as `/liveview/api/graph` sends it (design §13.8, §4.3).
  *
- * Provisional: written by hand before the contracts of C18 unit A
- * (`polbot_contracts/graph.py`) exist. Unit B aligns the route with these types,
- * or these types with the route.
+ * Written by hand after `Node` of `polbot_contracts/graph.py` and `LiveViewEdge` and
+ * `LiveViewGraph` of `polbot/api/live_view.py`: nodes and edges only, without what made the
+ * graph and without the words of a reference.
  */
 
 /** The kind of a node (design §13.8). */
@@ -16,10 +16,11 @@ export type EdgeKind = 'part_of' | 'refers_to' | 'about' | 'is_a' | 'in_topic' |
 export interface GraphNode {
 	readonly id: string;
 	readonly kind: NodeKind;
-	/** Title of a document, heading of a section, number of a chapter, label of a concept or topic. */
 	readonly label: string;
-	/** The document a section or chapter belongs to; null for a document, concept or topic. */
-	readonly document_id: string | null;
+	/** The number in the heading of a section, such as "7.12"; null when it has none. */
+	readonly number: string | null;
+	/** The other names of a document, or the synonyms of a concept. */
+	readonly aliases: readonly string[];
 	/** The chunks of a section; empty for every other kind. */
 	readonly chunk_ids: readonly string[];
 }

@@ -25,8 +25,8 @@ export function createFixtureApi(): LiveViewApi {
 		},
 		ask() {
 			for (const handler of handlers) {
-				handler(fixtureGraphTrace);
-				handler(fixtureLinkTrace);
+				handler({ name: 'graph', trace: fixtureGraphTrace });
+				handler({ name: 'links', trace: fixtureLinkTrace });
 			}
 			return Promise.resolve(fixtureAnswer);
 		}

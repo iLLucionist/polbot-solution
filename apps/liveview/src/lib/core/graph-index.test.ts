@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { sectionOfChunk, viewLinks } from '#lib/core/graph-index.ts';
+import { documentOf, sectionOfChunk } from '#lib/core/graph-index.ts';
 import { fixtureGraph } from '#lib/fixtures/sabbatical.ts';
 
 test('every chunk maps to its section', () => {
@@ -11,20 +11,26 @@ test('every chunk maps to its section', () => {
 	expect(sections.get('mkz-cao-152')).toBe('mkz-cao-s121');
 });
 
-test('every section and chapter links to its document', () => {
-	const links = viewLinks(fixtureGraph);
+test('a section finds its document through its chapter', () => {
+	const documents = documentOf(fixtureGraph);
 
-	const toDocument = links.filter((link) => link.kind === 'in_document');
-	expect(toDocument).toHaveLength(8);
-	expect(toDocument).toContainEqual({
-		source: 'mkz-cao-h7',
-		target: 'mkz-cao',
-		kind: 'in_document'
-	});
+	expect(documents.get('mkz-cao-s121')).toBe('mkz-cao');
 });
 
-test('every edge of the graph is drawn', () => {
-	const links = viewLinks(fixtureGraph);
+test('a section without a chapter finds its document directly', () => {
+	const documents = documentOf(fixtureGraph);
 
-	expect(links).toEqual(expect.arrayContaining([...fixtureGraph.edges]));
+	expect(documents.get('mkz-sabbatical-s3')).toBe('mkz-sabbatical');
+});
+
+test('a chapter finds its document', () => {
+	const documents = documentOf(fixtureGraph);
+
+	expect(documents.get('mkz-cao-h7')).toBe('mkz-cao');
+});
+
+test('a concept has no document', () => {
+	const documents = documentOf(fixtureGraph);
+
+	expect(documents.has('c-sabbatical')).toBe(false);
 });

@@ -6,7 +6,7 @@
  */
 import type { ChatAnswer } from '#lib/contracts/chat.ts';
 import type { Graph } from '#lib/contracts/graph.ts';
-import type { SearchTrace } from '#lib/contracts/search-trace.ts';
+import type { TraceMessage } from '#lib/contracts/search-trace.ts';
 import { traceFrames, type Frame } from '#lib/core/frames.ts';
 import { sectionOfChunk } from '#lib/core/graph-index.ts';
 
@@ -19,8 +19,8 @@ export interface LiveView {
 	readonly asking: boolean;
 	readonly failed: boolean;
 	setGraph(graph: Graph): void;
-	/** Queue the frames of a trace; with `reducedMotion` show its end frame at once. */
-	receive(trace: SearchTrace, reducedMotion: boolean): void;
+	/** Queue the frames of a message; with `reducedMotion` show its end frame at once. */
+	receive(message: TraceMessage, reducedMotion: boolean): void;
 	/** Go to the next frame, or to the next queued trace once this one has ended. */
 	tick(): void;
 	startQuestion(): void;
@@ -58,12 +58,12 @@ export function createLiveView(): LiveView {
 		setGraph(next) {
 			graph = next;
 		},
-		receive(trace, reducedMotion) {
+		receive(message, reducedMotion) {
 			// Without the graph a trace has nothing to light
 			if (graph === null) {
 				return;
 			}
-			const next = traceFrames(trace, sectionOfChunk(graph));
+			const next = traceFrames(message, sectionOfChunk(graph));
 			if (reducedMotion) {
 				frames = next.slice(-1);
 				index = 0;

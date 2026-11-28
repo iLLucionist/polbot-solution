@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import type { TraceMessage } from '#lib/contracts/search-trace.ts';
 import { createLiveView } from '#lib/state/live-view.svelte.ts';
 import {
 	fixtureAnswer,
@@ -7,6 +8,9 @@ import {
 	fixtureGraphTrace,
 	fixtureLinkTrace
 } from '#lib/fixtures/sabbatical.ts';
+
+const graphMessage: TraceMessage = { name: 'graph', trace: fixtureGraphTrace };
+const linkMessage: TraceMessage = { name: 'links', trace: fixtureLinkTrace };
 
 function withGraph() {
 	const view = createLiveView();
@@ -23,14 +27,14 @@ function tickTimes(view: ReturnType<typeof createLiveView>, times: number): void
 test('a trace starts at its first frame', () => {
 	const view = withGraph();
 
-	view.receive(fixtureGraphTrace, false);
+	view.receive(graphMessage, false);
 
 	expect(view.frame?.step).toBe('seeds');
 });
 
 test('a tick moves to the next frame', () => {
 	const view = withGraph();
-	view.receive(fixtureGraphTrace, false);
+	view.receive(graphMessage, false);
 
 	view.tick();
 
@@ -39,7 +43,7 @@ test('a tick moves to the next frame', () => {
 
 test('the last frame stays when the trace has ended', () => {
 	const view = withGraph();
-	view.receive(fixtureGraphTrace, false);
+	view.receive(graphMessage, false);
 
 	tickTimes(view, 10);
 
@@ -48,9 +52,9 @@ test('the last frame stays when the trace has ended', () => {
 
 test('a second trace waits until the first has ended', () => {
 	const view = withGraph();
-	view.receive(fixtureGraphTrace, false);
+	view.receive(graphMessage, false);
 
-	view.receive(fixtureLinkTrace, false);
+	view.receive(linkMessage, false);
 	const during = view.frame?.step;
 	tickTimes(view, 4);
 	const atEnd = view.frame?.step;
@@ -63,10 +67,10 @@ test('a second trace waits until the first has ended', () => {
 
 test('a trace after an ended one starts at once', () => {
 	const view = withGraph();
-	view.receive(fixtureGraphTrace, false);
+	view.receive(graphMessage, false);
 	tickTimes(view, 4);
 
-	view.receive(fixtureLinkTrace, false);
+	view.receive(linkMessage, false);
 
 	expect(view.frame?.step).toBe('hits');
 });
@@ -74,7 +78,7 @@ test('a trace after an ended one starts at once', () => {
 test('reduced motion shows the end frame at once', () => {
 	const view = withGraph();
 
-	view.receive(fixtureGraphTrace, true);
+	view.receive(graphMessage, true);
 
 	expect(view.frame?.step).toBe('end');
 	expect(view.frame?.fetched).toContain('mkz-sabbatical-s6');
@@ -83,7 +87,7 @@ test('reduced motion shows the end frame at once', () => {
 test('a trace before the graph is ignored', () => {
 	const view = createLiveView();
 
-	view.receive(fixtureGraphTrace, false);
+	view.receive(graphMessage, false);
 
 	expect(view.frame).toBeNull();
 });
