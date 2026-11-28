@@ -187,7 +187,7 @@ questions:
       - Een mondelinge melding volstaat eerst.
     not_in_answer:
       - Het aanvullende rouwverlof van artikel 7.14 als recht voor deze situatie (dat geldt alleen bij overlijden van de partner of een kind).
-    demo: false
+    demo: true
 
   - number: 10
     question: Wat is het wifi-wachtwoord voor gasten op de vestiging in Utrecht?
