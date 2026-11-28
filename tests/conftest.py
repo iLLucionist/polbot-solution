@@ -48,13 +48,14 @@ def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def make_settings() -> Callable[..., Settings]:
-    """Return a function that builds valid settings from the real application.yaml and prompt.
+    """Return a function that builds valid settings from the real application.yaml and prompts.
 
     Keyword arguments override single values, by field name.
     """
     application = read_application_config(Path("config/application.yaml"))
     prompt: dict[str, Any] = {
-        "grounded_prompt": Path("prompts/grounded-answer.md").read_text(encoding="utf-8")
+        "grounded_prompt": Path("prompts/grounded-answer.md").read_text(encoding="utf-8"),
+        "rewrite_prompt": Path("prompts/rewrite-question.md").read_text(encoding="utf-8"),
     }
 
     def make(**overrides: Any) -> Settings:

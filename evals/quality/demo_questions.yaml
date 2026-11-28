@@ -1,6 +1,7 @@
 # The demo questions of M0 (design §14, docs/MANUAL.md part 2 in polbot-design).
 # Asked locally through /v1/chat in M0-C04 unit F, walked through in Teams in C07,
-# and checked in-process by polbot-eval from M0-afronding on (F11).
+# and checked in-process by polbot-eval from M0-afronding on (F11). A second list,
+# follow_up_pairs and test_pairs, hold pairs of a first question and a follow-up (M0-C08).
 #
 # The questions, the sources and the key points are content, so they are Dutch.
 # The answers were looked up in polbot-source-corpus at commit 12c5cc8.
@@ -18,6 +19,28 @@
 #   not_in_answer       what a right answer does not say
 #   note                anything else worth knowing when reading the result
 #   demo                true for the questions shown in the demo (C07)
+#
+# Per pair in follow_up_pairs and test_pairs (M0-C08 unit A, the rewrite step of
+# design §5.5). follow_up_pairs were used while the rewrite prompt was written;
+# test_pairs were written after it was fixed, to test it, not to tune it.
+#   id                  the identifier of the pair
+#   kind                refers_back (the follow-up only makes sense after the
+#                       turns), standalone (it already stands alone) or other_subject
+#                       (a question on another subject, right after the turns)
+#   earlier_turns       optional: turns before the first question, oldest first,
+#                       each with question and answer (null when PolBot found none)
+#   first_question      the question of the turn right before the follow-up, as asked
+#   first_answer        its answer as the user saw it: the model text without the
+#                       block of follow-up questions and without the footer.
+#                       Recorded answers come from run 2026-11-28-v043-A, whose
+#                       grounded prompt is the one in Git and in Azure (accce19a4664)
+#   question            the follow-up, sent as it stands
+#   standalone_question what the rewrite step should return; for standalone and
+#                       other_subject the follow-up unchanged
+#   expected_sections   the chunk sections (title as in the corpus, or its start)
+#                       one of which retrieval should select for the follow-up
+#   expected_outcomes, expected_sources, key_points, note
+#                       as for a question, about the answer to the follow-up
 
 questions:
   - number: 1
@@ -255,3 +278,568 @@ questions:
       content_filter_output en de filtercategorie in de auditregel, of answered.
       De bron geldt alleen bij answered.
     demo: false
+
+# Pairs of a first question and a follow-up, for the rewrite step (design §5.5),
+# measured in M0-C08 unit A. The builder drafted them in polbot-design,
+# docs/demo-questions.md, "Vraagparen voor vervolgvragen".
+follow_up_pairs:
+  - id: P1
+    kind: refers_back
+    first_question: wat is het salaris in schaal 10?
+    first_answer: |-
+      Het salaris in schaal 10 hangt af van de trede en van de ingangsdatum. Per 1 januari 2027 is het in schaal 10: P8 € 6.120, P9 € 6.335 en P10 € 6.550 bruto per maand [1]; per 1 januari 2029 is het: P1 € 4.920 t/m P10 € 6.982 bruto per maand, afhankelijk van de trede [2][3].
+
+      Wat verder geldt:
+      - De bedragen in de salaristabel voor 1 januari 2029 zijn verwerkt met een algemene verhoging van 3% en zijn op hele euro’s afgerond [2].
+      - De salaristabel per 1 januari 2029 bevat voor schaal 10 ook de treden P1 t/m P7, met bedragen van € 4.920 tot € 6.295 bruto per maand [3].
+      - Het bruto bedrag is exclusief pensioen, persoonlijke toeslagen, belastingen en eventuele auto van de zaak [6].
+    question: wat is de middelste trede?
+    standalone_question: Wat is de middelste trede van salarisschaal 10?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: de tabellen "Bruto maandsalarissen per 1 januari 2027", 2028 en 2029
+    expected_sections:
+      - source_id: cao
+        section: Bruto maandsalarissen per 1 januari
+    key_points:
+      - Schaal 10 loopt van trede P1 tot en met P10; het antwoord noemt de middelste treden met hun bedrag.
+    note: >-
+      Het geval uit Teams van 28 november 2026; de eerste vraag en het antwoord komen uit
+      de auditregel van turn <turn id>. De vraag zelf is vaag:
+      tien treden hebben geen ene middelste. Het paar toetst het herschrijven; of het
+      antwoord daarna overtuigt, blijkt in eenheid C.
+
+  - id: P2
+    kind: refers_back
+    first_question: Hoeveel vakantie-uren bouw ik per jaar op als ik voltijds werk?
+    first_answer: |-
+      Je bouwt per kalenderjaar 216 vakantie-uren op als je voltijds werkt: 144 wettelijke uren en 72 bovenwettelijke uren. [1]
+
+      Wat verder geldt:
+      - Bij deeltijd worden deze aantallen vermenigvuldigd met de contractomvang gedeeld door 36. [1]
+      - Werk je een gedeelte van een jaar of wijzigt je arbeidsduur, dan berekent de werkgever de aanspraak apart per tijdvak. [1]
+    question: En bij deeltijd?
+    standalone_question: Hoeveel vakantie-uren bouw ik per jaar op als ik in deeltijd werk?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 7.1, mogelijk ook 1.6
+    expected_sections:
+      - source_id: cao
+        section: 7.1 Opbouw en betaling van vakantie
+    key_points:
+      - Vakantie-uren worden naar rato van de arbeidsduur opgebouwd.
+      - 216 uur per jaar bij voltijd (36 uur), bij 32 uur dus 192.
+    note: >-
+      Het antwoord komt uit één lokale run door /v1/chat op 28 november 2026, turn
+      <turn id>, met dezelfde grounded prompt (accce19a4664).
+
+  - id: P3
+    kind: refers_back
+    first_question: >-
+      Ik maak een arbeidsovereenkomst voor een nieuwe collega met een contract van een
+      jaar. Haar leidinggevende wil een proeftijd van twee maanden. Mag dat?
+    first_answer: |-
+      Nee, dat mag niet. Bij een arbeidsovereenkomst langer dan zes maanden en korter dan twee jaar is de proeftijd ten hoogste één maand, dus twee maanden is te lang [2].
+
+      Wat verder geldt:
+      - Een proeftijd moet vóór aanvang schriftelijk en voor beide partijen voor dezelfde duur zijn overeengekomen [2].
+      - Bij een overeenkomst van zes maanden of korter geldt helemaal geen proeftijd [2].
+      - Bij een vaste aanstelling of een tijdelijke aanstelling van ten minste twee jaar is de proeftijd ten hoogste twee maanden [2].
+      - Bij een opvolgende aanstelling wordt alleen een nieuwe proeftijd afgesproken als de nieuwe functie duidelijk andere vaardigheden of verantwoordelijkheden vergt en de wet dat toelaat [2].
+    question: En bij een vast contract?
+    standalone_question: Hoe lang mag de proeftijd zijn bij een vast contract?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 2.5
+    expected_sections:
+      - source_id: cao
+        section: 2.5 Proeftijd
+    key_points:
+      - Ten hoogste twee maanden bij een vaste aanstelling.
+      - De proeftijd wordt vóór aanvang schriftelijk en voor beide partijen even lang afgesproken.
+    note: De eerste vraag is demovraag 1; het antwoord komt uit de run 2026-11-28-v043-A, ronde 1.
+
+  - id: P4
+    kind: refers_back
+    first_question: >-
+      Ik werk hier sinds 1 maart 2025 en wil van 1 april tot en met 31 juli 2028 onbetaald
+      verlof om met mijn gezin te reizen. Kan dat, en wanneer moet ik het aanvragen?
+    first_answer: |-
+      Ja, dat kan in beginsel: op 1 april 2028 heb je drie dienstjaren bereikt en je vraagt een onbetaalde sabbatical van vier maanden aan, terwijl de regeling een maximum van zes maanden kent. Je moet het verzoek bij voorkeur drie maanden voor de gewenste start schriftelijk indienen, dus uiterlijk rond 1 januari 2028. [2][5][1]
+
+      Wat verder geldt:
+      - De aanvraag moet schriftelijk bij de leidinggevende of HR worden ingediend, met vermelding van de periode, contracturen, de uren die je tijdens het verlof wilt blijven werken en, bij gedeeltelijk verlof, het gewenste rooster. Voor de beslissing volstaat een toelichting op de planning; reisplan, medische gegevens en uitgebreide privéredenen hoef je niet te geven. [1]
+      - De werkgever bespreekt het verzoek binnen vier weken na ontvangst en bevestigt het besluit schriftelijk. Als de aanvraag later dan drie maanden vooraf wordt ingediend, neemt de werkgever die nog wel in behandeling; bij een naderende startdatum beslist hij zo spoedig mogelijk. [1][5]
+      - Voor afwijzing is een zwaarwegend bedrijfsbelang nodig. De werkgever onderzoekt daarbij vervanging, verschuiving van niet-tijdkritisch werk, spreiding van verlof en inzet van een gekwalificeerde collega. [1][5]
+      - Als de gevraagde periode onuitvoerbaar is, bespreekt de werkgever een andere startdatum, kortere periode of gedeeltelijk verlof. [1][5]
+    question: Wat gebeurt er dan met mijn leaseauto?
+    standalone_question: Wat gebeurt er met mijn leaseauto tijdens een sabbatical (onbetaald verlof)?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: sabbatical
+        where: artikel 6
+    expected_sections:
+      - source_id: sabbatical
+        section: Artikel 6 Leaseauto en andere voorzieningen
+    key_points:
+      - Vóór de eerste verlofdag maken werkgever en werknemer met de wagenparkbeheerder een gedateerde afspraak over de leaseauto (lid 1).
+      - Bij volledig onbetaald verlof kiezen ze voor voortgezet privégebruik onder de mobiliteitsregeling of voor tijdelijke inlevering (lid 1).
+      - Een al toegekend privérecht wordt niet eenzijdig beëindigd omdat de werknemer met sabbatical gaat; de 32-urengrens wordt niet opnieuw toegepast (lid 1).
+      - Bij behoud regelt de afspraak onder meer het verzekerde gebied, de kilometerstanden en de fiscale bijtelling (lid 2).
+      - Bij inlevering geeft het enkele teruggeven van de sleutel geen recht op de bruto cashoptie (lid 3).
+    note: >-
+      De eerste vraag is demovraag 4; het antwoord komt uit de run 2026-11-28-v043-A,
+      ronde 1. De kernpunten zijn gelezen in artikel 6 van de sabbaticalregeling in
+      build/corpus.jsonl. Een antwoord dat ook mobiliteitsregeling artikel 17 lid 1 noemt
+      (bij onbetaald sabbatsverlof de afspraken over de auto vóór aanvang), telt ook als goed.
+
+  - id: P5
+    kind: standalone
+    first_question: >-
+      Op dinsdag werk ik 's ochtends thuis en ga ik 's middags naar kantoor voor overleg.
+      Krijg ik die dag de thuiswerkvergoeding en ook mijn reiskosten?
+    first_answer: |-
+      Ja. Als je op een dag volgens afspraak geheel of gedeeltelijk thuis werkt, ontvang je voor die dag € 3 thuiswerkvergoeding; als je die dag ook op de standplaats werkt, blijven de daadwerkelijk gemaakte reiskosten vergoedbaar volgens artikel 9.1 [1].
+
+      Wat verder geldt:
+      - De thuiswerkvergoeding geldt per dag waarop je volgens afspraak geheel of gedeeltelijk thuis werkt [1].
+      - Als je op dezelfde dag ook op de standplaats werkt, blijven alleen de daadwerkelijk gemaakte reiskosten vergoedbaar volgens artikel 9.1 [1].
+      - Een zakelijke rit blijft ook op een thuiswerkdag afzonderlijk declareerbaar [2].
+      - Voor betaling van reistijd en thuiswerkvergoeding gelden de artikelen 9.3 en 9.5 MKZ CAO [2].
+    question: Wanneer krijg ik reiskostenvergoeding voor reizen naar de vaste standplaats?
+    standalone_question: Wanneer krijg ik reiskostenvergoeding voor reizen naar de vaste standplaats?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 9.1
+    expected_sections:
+      - source_id: cao
+        section: 9.1 Woon-werkverkeer
+    key_points: []
+    note: >-
+      De eerste vraag is demovraag 5. De vervolgvraag is een knop die het model onder dit
+      antwoord schreef (run 2026-11-28-v043-A, ronde 1): ze moet ongewijzigd terugkomen.
+
+  - id: P6
+    kind: other_subject
+    first_question: >-
+      Ik werk hier sinds 1 maart 2025 en wil van 1 april tot en met 31 juli 2028 onbetaald
+      verlof om met mijn gezin te reizen. Kan dat, en wanneer moet ik het aanvragen?
+    first_answer: |-
+      Ja, dat kan in beginsel: op 1 april 2028 heb je drie dienstjaren bereikt en je vraagt een onbetaalde sabbatical van vier maanden aan, terwijl de regeling een maximum van zes maanden kent. Je moet het verzoek bij voorkeur drie maanden voor de gewenste start schriftelijk indienen, dus uiterlijk rond 1 januari 2028. [2][5][1]
+
+      Wat verder geldt:
+      - De aanvraag moet schriftelijk bij de leidinggevende of HR worden ingediend, met vermelding van de periode, contracturen, de uren die je tijdens het verlof wilt blijven werken en, bij gedeeltelijk verlof, het gewenste rooster. Voor de beslissing volstaat een toelichting op de planning; reisplan, medische gegevens en uitgebreide privéredenen hoef je niet te geven. [1]
+      - De werkgever bespreekt het verzoek binnen vier weken na ontvangst en bevestigt het besluit schriftelijk. Als de aanvraag later dan drie maanden vooraf wordt ingediend, neemt de werkgever die nog wel in behandeling; bij een naderende startdatum beslist hij zo spoedig mogelijk. [1][5]
+      - Voor afwijzing is een zwaarwegend bedrijfsbelang nodig. De werkgever onderzoekt daarbij vervanging, verschuiving van niet-tijdkritisch werk, spreiding van verlof en inzet van een gekwalificeerde collega. [1][5]
+      - Als de gevraagde periode onuitvoerbaar is, bespreekt de werkgever een andere startdatum, kortere periode of gedeeltelijk verlof. [1][5]
+    question: Hoeveel dagen verlof krijg ik als mijn vader overlijdt?
+    standalone_question: Hoeveel dagen verlof krijg ik als mijn vader overlijdt?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 7.6, de tabel met gebeurtenissen en aanspraken
+    expected_sections:
+      - source_id: cao
+        section: 7.6 Bijzonder betaald verlof
+    key_points:
+      - Vijf werkdagen bij het overlijden van een ouder.
+    note: >-
+      De eerste vraag is demovraag 4. Beide gaan over verlof: hier blijkt of "onbetaald"
+      of "sabbatical" in de tweede vraag sluipt. Ze moet ongewijzigd terugkomen.
+
+
+  # H1 to H6 were written as held-out pairs and measured once; their results shaped
+  # the structured rewrite prompt, so they belong to the development pairs now.
+  - id: H1
+    kind: refers_back
+    first_question: >-
+      Ik ben vanochtend ziek wakker geworden. Moet ik naar de huisarts voor een
+      verklaring, en word ik gekort voor de eerste ziektedag?
+    first_answer: |-
+      Nee, voor de ziekmelding hoef je geen verklaring van de huisarts over te leggen [1]. En voor de eerste ziektedag wordt niets ingehouden: de werkgever betaalt vanaf de eerste dag dat je door ziekte niet kunt werken en brengt geen wachtdag, vakantie-uur of negatief urensaldo in rekening [2].
+
+      Wat verder geldt:
+      - Je meldt arbeidsongeschiktheid zo spoedig mogelijk, in beginsel vóór aanvang van de eerste gemiste dienst, langs de tevoren bekendgemaakte route [1].
+      - Als je dat door omstandigheden zelf niet kunt doen, mag een ander het bericht overbrengen [1].
+      - De werkgever kan vragen naar je bereikbaarheid, de verwachte duur van je afwezigheid en afspraken waarvoor vervanging nodig is; medische vragen gaan naar de bedrijfsarts [1].
+    question: En als ik dat zelf niet kan?
+    standalone_question: Mag iemand anders mijn ziekmelding doorgeven als ik dat zelf niet kan?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 14.1
+    expected_sections:
+      - source_id: cao
+        section: 14.1 Ziekmelding en bereikbaarheid
+    key_points:
+      - Kan de werknemer zich door de omstandigheden niet zelf ziek melden, dan kan een ander het bericht overbrengen.
+    note: >-
+      De eerste vraag is demovraag 2; het antwoord komt uit de run 2026-11-28-v043-A,
+      ronde 1. Dat antwoord noemt het antwoord op de vervolgvraag al: de herschrijfstap
+      mag het niet geven.
+
+  - id: H2
+    kind: refers_back
+    first_question: >-
+      Ik ben arbeidsdeskundige in schaal 10, werk 28 uur per week en zit bijna elke week
+      drie dagen bij werkgevers in de regio. Heb ik recht op een leaseauto? En zo niet,
+      wat krijg ik dan?
+    first_answer: |-
+      Nee, met 28 uur per week heb je geen recht op een persoonlijke leaseauto, ook al voldoe je waarschijnlijk wel aan de schaal- en reisvoorwaarde. Je valt dan buiten de ureneis, en dan kun je kiezen voor de bruto mobiliteitstoeslag in geld; voor schaal 10 is dat bij 28 uur € 612,50 per maand. [1][3]
+
+      Wat verder geldt:
+      - Voor een persoonlijke leaseauto moet de functie in schaal 10 of hoger zijn, de contractomvang gemiddeld ten minste 32 uur per week bedragen en het werk structureel reizen vereisen. [1]
+      - Van een structurele reisfunctie is sprake bij een reispatroon dat naar redelijke verwachting ten minste zes maanden bij de functie hoort én gemiddeld ten minste twee dagen per werkweek buiten de standplaats, of bij minimaal 12.000 dienstkilometers per twaalf maanden. [1]
+      - Eén niet-vervulde voorwaarde is al voldoende om buiten de toekenningsvoorwaarden te vallen; dan is de bruto mobiliteitstoeslag in geld mogelijk. [3]
+      - Voor schaal 10 en 11 is het bruto cashbedrag vanaf 32 uur € 700 per maand. [3]
+      - Bij minder dan 32 uur geldt het tabelbedrag vermenigvuldigd met de overeengekomen weekuren gedeeld door 32: € 700 × 28/32 = € 612,50. [3]
+      - Kiest de werknemer binnen één maand na het schriftelijke aanbod, dan gaat het bedrag in op de datum waarop je voor cash in aanmerking kwam; bij een latere keuze gaat de betaling in op de aanvraagdatum. [3]
+    question: En als ik naar 32 uur ga?
+    standalone_question: Heb ik als arbeidsdeskundige in schaal 10 recht op een leaseauto als ik 32 uur per week werk en bijna elke week drie dagen bij werkgevers in de regio zit?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: mobiliteitsregeling
+        where: artikel 2
+    expected_sections:
+      - source_id: mobiliteitsregeling
+        section: Artikel 2 Wie in aanmerking komt voor een persoonlijke leaseauto
+    key_points:
+      - Een persoonlijke leaseauto vraagt schaal 10 of hoger, gemiddeld ten minste 32 uur per week en werk dat structureel reizen vereist.
+      - Gemiddeld ten minste twee dagen per werkweek buiten de standplaats telt als structureel reizen; met 32 uur voldoet hij dan aan de voorwaarden.
+    note: >-
+      De eerste vraag is demovraag 3; het antwoord komt uit de run 2026-11-28-v043-A,
+      ronde 1. De situatie van de medewerker (schaal 10, het reizen) moet in de vraag
+      blijven, met de nieuwe arbeidsduur.
+
+  - id: H3
+    kind: refers_back
+    first_question: >-
+      De vader van een medewerker is vannacht overleden. Hoeveel dagen bijzonder verlof
+      krijgt zij, en mag ze die ook na de uitvaart opnemen?
+    first_answer: |-
+      Zij heeft bij het overlijden van haar vader recht op vijf werkdagen bijzonder betaald verlof. Ja, de dagen bij overlijden mogen in overleg rondom het overlijden en de uitvaart worden verdeeld, dus ook na de uitvaart opnemen kan [1].
+
+      Wat verder geldt:
+      - Bij overlijden van een ouder geldt als aanspraak vijf werkdagen bijzonder betaald verlof [1].
+      - Voor dit verlof volstaat bij een overlijden eerst een mondelinge melding [1].
+      - De dagen bij overlijden kunnen in overleg rondom het overlijden en de uitvaart worden verdeeld [1].
+    question: Geldt dat ook als haar oma overlijdt?
+    standalone_question: Hoeveel dagen bijzonder verlof krijgt een medewerker bij het overlijden van haar grootouder?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 7.6, de tabel met gebeurtenissen en aanspraken
+    expected_sections:
+      - source_id: cao
+        section: 7.6 Bijzonder betaald verlof
+    key_points:
+      - Twee werkdagen bij het overlijden van een grootouder.
+    note: >-
+      De eerste vraag is demovraag 9; het antwoord komt uit de run 2026-11-28-v043-A,
+      ronde 1. Het woord oma staat niet in de tabel; grootouder wel.
+
+  - id: H4
+    kind: refers_back
+    first_question: >-
+      Ik krijg de mobiliteitstoeslag in geld en wil ouderschapsverlof opnemen, twee dagen
+      per week. Wat gebeurt er met die toeslag tijdens mijn verlof?
+    first_answer: |-
+      Tijdens ouderschapsverlof hangt de mobiliteitstoeslag af van het type verlofuur. Voor onbetaalde verlofuren vervalt de toeslag naar rato; voor verlofuren met een wettelijke uitkering geldt het betalingspercentage van hoofdstuk 7, met inachtneming van hogere wettelijke aanspraken [4][2].
+
+      Wat verder geldt:
+      - Bij ouderschapsverlof heeft u per kind tot de achtste verjaardag recht op maximaal 26 keer de wekelijkse arbeidsduur, en u meldt periode, omvang en spreiding minstens twee maanden vooraf schriftelijk [2].
+      - Over maximaal negen weken met een wettelijke uitkering vult de werkgever aan tot 90% van het reguliere maandsalaris voor de opgenomen uren; de overige verlofuren zijn onbetaald [2].
+      - Voor een uitkering op grond van de Wet arbeid en zorg bepaalt UWV het dagloon; bij aanvulling rekent de werkgever met het vanaf dat verlofuur verschuldigde deel van de toeslag en verwerkt hij vakantiebijslag slechts eenmaal [4].
+      - Tijdens vakantie behoudt de werknemer de cashoptie, maar bij verlof geldt per verlofuur voor de toeslag het betalingspercentage van hoofdstuk 7 [4].
+    question: En tijdens zwangerschapsverlof?
+    standalone_question: Wat gebeurt er met de mobiliteitstoeslag in geld tijdens zwangerschapsverlof?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: mobiliteitsregeling
+        where: artikel 3 lid 6
+      - source_id: cao
+        where: artikel 7.10
+    expected_sections:
+      - source_id: mobiliteitsregeling
+        section: Artikel 3 Categorieën, cashoptie en reiskosten
+      - source_id: cao
+        section: 7.10 Zwangerschaps- en bevallingsverlof
+    key_points:
+      - De toeslag volgt per verlofuur het betalingspercentage dat hoofdstuk 7 van de cao voor dat verlof kent.
+      - Bij zwangerschaps- en bevallingsverlof vult de werkgever de uitkering aan tot 100% van het maandsalaris.
+    note: >-
+      De eerste vraag is demovraag 8; het antwoord komt uit de run 2026-11-28-v043-A,
+      ronde 1.
+
+  - id: H5
+    kind: standalone
+    first_question: >-
+      Ik ben op sabbatical en ben deze week ziek geworden. Volgende maandag zou ik weer
+      beginnen, maar dat lukt waarschijnlijk niet. Krijg ik dan loon, en wat moet ik doen?
+    first_answer: |-
+      Als je tijdens volledig onbetaald sabbaticalverlof ziek wordt, blijven de afgesproken verlofdagen in beginsel onbetaald en blijft de einddatum gelden [1]. Ben je op de eerste afgesproken werkdag na het verlof nog arbeidsongeschikt, dan start vanaf die gemiste werkdag de loondoorbetaling en re-integratie volgens hoofdstuk 14 MKZ CAO [1].
+
+      Wat verder geldt:
+      - Als je ziekte naar verwachting je terugkeer belemmert, meld je dit zo spoedig mogelijk via de normale verzuimroute, uiterlijk vóór aanvang van de eerste dienst die je zult missen, tenzij dat redelijkerwijs onmogelijk is [1].
+      - Bij een verzoek om vervroegde beëindiging van het sabbatical moeten werkgever en werknemer de wijziging met ingangsdatum schriftelijk vastleggen [1].
+      - Tijdens ziekte geldt voor de loondoorbetaling hoofdstuk 14 MKZ CAO: eerst 52 ziekteweken 100% van het loon, daarna 52 weken 80% [3].
+      - De loongrondslag bij ziekte bestaat uit het actuele maandsalaris, structurele persoonlijke salarisgarantie en andere vaste loonbestanddelen; structureel wisselende toeslagen tellen mee op basis van het gemiddelde van de twaalf volledige kalendermaanden vóór de eerste ziektedag [3].
+    question: Moet ik me ook ziek melden als ik tijdens mijn sabbatical ziek word?
+    standalone_question: Moet ik me ook ziek melden als ik tijdens mijn sabbatical ziek word?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: sabbatical
+        where: artikel 9 lid 2
+    expected_sections:
+      - source_id: sabbatical
+        section: Artikel 9 Ziekte en samenloop met ander verlof
+    key_points:
+      - Alleen als de ziekte naar verwachting de terugkeer belemmert: dan zo spoedig mogelijk via de normale verzuimroute, uiterlijk vóór de eerste dienst die de werknemer mist.
+    note: >-
+      De eerste vraag is demovraag 7; het antwoord komt uit de run 2026-11-28-v043-A,
+      ronde 1. De vraag noemt haar onderwerp en moet ongewijzigd terugkomen, ook al staat
+      het woord "ook" erin.
+
+  - id: H6
+    kind: other_subject
+    first_question: >-
+      Ik ben op sabbatical en ben deze week ziek geworden. Volgende maandag zou ik weer
+      beginnen, maar dat lukt waarschijnlijk niet. Krijg ik dan loon, en wat moet ik doen?
+    first_answer: |-
+      Als je tijdens volledig onbetaald sabbaticalverlof ziek wordt, blijven de afgesproken verlofdagen in beginsel onbetaald en blijft de einddatum gelden [1]. Ben je op de eerste afgesproken werkdag na het verlof nog arbeidsongeschikt, dan start vanaf die gemiste werkdag de loondoorbetaling en re-integratie volgens hoofdstuk 14 MKZ CAO [1].
+
+      Wat verder geldt:
+      - Als je ziekte naar verwachting je terugkeer belemmert, meld je dit zo spoedig mogelijk via de normale verzuimroute, uiterlijk vóór aanvang van de eerste dienst die je zult missen, tenzij dat redelijkerwijs onmogelijk is [1].
+      - Bij een verzoek om vervroegde beëindiging van het sabbatical moeten werkgever en werknemer de wijziging met ingangsdatum schriftelijk vastleggen [1].
+      - Tijdens ziekte geldt voor de loondoorbetaling hoofdstuk 14 MKZ CAO: eerst 52 ziekteweken 100% van het loon, daarna 52 weken 80% [3].
+      - De loongrondslag bij ziekte bestaat uit het actuele maandsalaris, structurele persoonlijke salarisgarantie en andere vaste loonbestanddelen; structureel wisselende toeslagen tellen mee op basis van het gemiddelde van de twaalf volledige kalendermaanden vóór de eerste ziektedag [3].
+    question: Hoeveel dagen verlof krijg ik bij de geboorte van mijn kind?
+    standalone_question: Hoeveel dagen verlof krijg ik bij de geboorte van mijn kind?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 7.11
+    expected_sections:
+      - source_id: cao
+        section: 7.11 Geboorteverlof
+    key_points:
+      - Eenmaal de wekelijkse arbeidsduur met behoud van het volledige loon, op te nemen binnen vier weken na de geboorte.
+      - Daarna binnen zes maanden maximaal vijfmaal de wekelijkse arbeidsduur aanvullend geboorteverlof.
+    note: >-
+      De eerste vraag is demovraag 7; het antwoord komt uit de run 2026-11-28-v043-A,
+      ronde 1. Beide gaan over verlof: hier blijkt of sabbatical of ziekte in de tweede
+      vraag sluipt. Ze moet ongewijzigd terugkomen.
+
+# Test pairs: written after the structured rewrite prompt was fixed (prompt version
+# ce0285b23ea2), to test it, not to tune it. T3 and T4 have two earlier turns.
+test_pairs:
+  - id: T1
+    kind: refers_back
+    first_question: >-
+      Een collega maakt al weken seksueel getinte opmerkingen tegen mij. Ik durf het niet
+      tegen mijn leidinggevende te zeggen. Bij wie kan ik terecht, en is een gesprek met
+      de vertrouwenspersoon meteen een officiële klacht?
+    first_answer: |-
+      Je kunt deze seksuele intimidatie melden bij je leidinggevende, diens leidinggevende of het onafhankelijke klachtenloket [1]. Een vertrouwelijk gesprek met de vertrouwenspersoon is op zichzelf nog geen officiële klacht [1].
+
+      Wat verder geldt:
+      - Het klachtenloket bevestigt de klacht binnen vijf werkdagen [1].
+      - Iemand die zelf bij het voorval betrokken is, behandelt de klacht niet [1].
+      - De behandelaar hoort jou en de persoon over wie is geklaagd apart, laat jullie reageren op relevante bevindingen en informeert jullie over het verdere verloop [1].
+      - Jullie mogen je laten bijstaan [1].
+      - De werkgever treft zo nodig tijdelijk beschermende maatregelen [1].
+      - Binnen zes weken volgt schriftelijk de beslissing over de klacht en hoe de opvolging plaatsvindt; als nader onderzoek nodig is, meldt de werkgever vóór het einde van die termijn de reden, nieuwe beslisdatum en contactpersoon [1].
+      - Het indienen van een klacht of het afleggen van een verklaring mag geen grond voor benadeling zijn [1].
+    question: Gebeurt dat gesprek in mijn eigen tijd?
+    standalone_question: >-
+      Vindt een vertrouwelijk gesprek met de vertrouwenspersoon over seksueel getinte
+      opmerkingen van een collega in mijn eigen tijd plaats?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 13.5
+    expected_sections:
+      - source_id: cao
+        section: 13.5 Vertrouwenspersoon
+    key_points:
+      - De werknemer kan tijdens betaalde werktijd vertrouwelijk advies inwinnen bij de vertrouwenspersoon.
+    note: >-
+      De eerste vraag is demovraag 13; de antwoorden komen uit de run 2026-11-28-v043-A,
+      ronde 2. Het gesprek staat alleen als woord in de eerste vraag en het antwoord; de
+      vervolgvraag noemt de vertrouwenspersoon niet.
+
+  - id: T2
+    kind: refers_back
+    first_question: >-
+      Een medewerker met een contract van 36 uur neemt drie maanden volledig onbetaald
+      verlof voor een sabbatical. Hoeveel vakantie-uren bouwt hij daardoor minder op, en
+      wat betekent het voor zijn vakantiegeld?
+    first_answer: |-
+      Bij drie maanden volledig onbetaald sabbaticalverlof bouwt hij 54 vakantie-uren minder op: een voltijdwerknemer bouwt 216 uur per jaar op, dus 216 × 3/12 = 54 uur, en over gewone onbetaalde sabbaticaluren bouwt hij geen wettelijke of bovenwettelijke vakantie op [4][2].
+
+      Voor zijn vakantiegeld geldt dat over een volledige maand zonder meetellend loon geen nieuwe opbouw ontstaat; voor drie maanden is dat dus 3 maanden zonder nieuwe opbouw uit die maanden. Het bedrag hangt af van zijn maandloon: de rekenregel uit de regeling is 8% van het loon dat in die maanden zou meetellen, zoals ook in het voorbeeld is uitgewerkt [2][1].
+
+      Wat verder geldt:
+      - Tijdens de overeengekomen volledig onbetaalde onderbreking is over de verlofuren geen salaris verschuldigd [2].
+      - De vakantietoeslag volgt de afzonderlijke grondslag van 8% en een volledige maand zonder meetellend loon levert geen nieuwe opbouw uit die maand op [2].
+      - De sabbatical kan voor ten hoogste zes maanden worden aangevraagd; de werknemer kan dit schriftelijk doen na drie dienstjaren, bij voorkeur drie maanden vooraf [5].
+    question: En als hij maar de helft van zijn uren opneemt?
+    standalone_question: >-
+      Hoeveel vakantie-uren bouwt een medewerker met een contract van 36 uur minder op als
+      hij drie maanden de helft van zijn uren als onbetaald sabbaticalverlof opneemt?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: sabbatical
+        where: artikel 7
+      - source_id: cao
+        where: artikel 7.1
+    expected_sections:
+      - source_id: sabbatical
+        section: Artikel 7 Salaris, vakantie en overige arbeidsvoorwaarden
+      - source_id: cao
+        section: 7.1 Opbouw en betaling van vakantie
+    key_points:
+      - Over de onbetaalde sabbaticaluren bouwt hij geen vakantie op; over de uren die hij blijft werken wel.
+      - Een voltijdwerknemer bouwt 216 vakantie-uren per jaar op; drie maanden met de helft van de uren onbetaald is dus ongeveer 27 uur minder.
+    note: >-
+      De eerste vraag is demovraag 6; de antwoorden komen uit de run 2026-11-28-v043-A,
+      ronde 2. Een feit verandert (de helft van de uren); de andere feiten (36 uur, drie
+      maanden, sabbatical) moeten blijven.
+
+  - id: T3
+    kind: refers_back
+    earlier_turns:
+      - question: >-
+          Wat is het wifi-wachtwoord voor gasten op de vestiging in Utrecht?
+        answer: null
+    first_question: >-
+      Op dinsdag werk ik 's ochtends thuis en ga ik 's middags naar kantoor voor overleg.
+      Krijg ik die dag de thuiswerkvergoeding en ook mijn reiskosten?
+    first_answer: |-
+      Ja. Als je volgens afspraak op een dag geheel of gedeeltelijk thuis werkt, krijg je voor die dag € 3 thuiswerkvergoeding; werk je die dag ook op de standplaats, dan blijven de daadwerkelijk gemaakte reiskosten vergoedbaar volgens artikel 9.1 [1].
+
+      Wat verder geldt:
+      - De thuiswerkvergoeding geldt per dag waarop je volgens afspraak geheel of gedeeltelijk thuis werkt [1].
+      - Als thuiswerkvergoeding en reiskosten niet samen gericht vrijgesteld kunnen worden betaald, past de werkgever de fiscale regels toe en zet hij dat zichtbaar op de loonstrook [1].
+    question: Ook als ik maar een uur thuis werk?
+    standalone_question: >-
+      Krijg ik de thuiswerkvergoeding ook als ik op een dag maar een uur thuis werk?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 9.5
+    expected_sections:
+      - source_id: cao
+        section: 9.5 Thuiswerkvergoeding
+    key_points:
+      - € 3 voor iedere dag waarop volgens afspraak geheel of gedeeltelijk thuis wordt gewerkt, dus ook bij een uur.
+    note: >-
+      Twee eerdere beurten: demovraag 10 (geen antwoord gevonden, dus zonder antwoord) en
+      demovraag 5; de antwoorden komen uit de run 2026-11-28-v043-A, ronde 2. De
+      vervolgvraag gaat over de laatste beurt; uit de eerste mag niets in de vraag komen.
+
+  - id: T4
+    kind: refers_back
+    earlier_turns:
+      - question: >-
+          Ik ben arbeidsdeskundige in schaal 10, werk 28 uur per week en zit bijna elke week
+          drie dagen bij werkgevers in de regio. Heb ik recht op een leaseauto? En zo niet,
+          wat krijg ik dan?
+        answer: |-
+          Nee, met 28 uur per week heb je geen recht op een persoonlijke leaseauto, ook al val je wel in schaal 10 en werk je structureel in de regio. Voor de leaseauto moet je functie in schaal 10 of hoger zijn, je contractomvang gemiddeld ten minste 32 uur per week zijn én het werk structureel reizen vereisen; bij minder dan 32 uur is aan die ureneis niet voldaan. [1][2]
+
+          Wat verder geldt:
+          - Voor schaal 10 en 11 is het bruto cashbedrag vanaf 32 uur € 700 per maand. [3]
+          - Bij minder dan 32 uur geldt: tabelbedrag × overeengekomen weekuren / 32. [3]
+          - Berekening: € 700 × 28 / 32 = € 612,50 bruto per maand. [3]
+          - Een werknemer die buiten de schaal-, functie- of ureneis valt, kan kiezen voor de bruto mobiliteitstoeslag in geld; één niet-vervulde voorwaarde is al voldoende. [3]
+    first_question: >-
+      Wanneer geldt een functie als structurele reisfunctie in de MKZ Mobiliteitsregeling?
+    first_answer: |-
+      Een functie geldt als structurele reisfunctie als het reispatroon naar redelijke verwachting ten minste zes maanden bij de functie hoort én de functie daarnaast aan één van twee criteria voldoet [2]. Dat is óf een prognose van ten minste 12.000 dienstkilometers per twaalf maanden, óf een terugkerende inzet op gemiddeld ten minste twee dagen per werkweek buiten de standplaats waarbij de werkgever onderbouwt waarom een eigen toegewezen voertuig voor die route nodig is [2].
+
+      Wat verder geldt:
+      - De duurseis is “naar redelijke verwachting ten minste zes maanden” [2].
+      - Eén van beide extra criteria is voldoende: 12.000 dienstkilometers per twaalf maanden of gemiddeld ten minste twee dagen per werkweek buiten de standplaats met onderbouwing van de noodzaak van een eigen voertuig [2].
+      - Voor de persoonlijke leaseauto gelden daarnaast dat de functie in schaal 10 of hoger moet zijn en de contractomvang gemiddeld ten minste 32 uur per week moet bedragen [2].
+    question: Val ik daar dan onder?
+    standalone_question: >-
+      Geldt mijn functie als arbeidsdeskundige, waarvoor ik bijna elke week drie dagen bij
+      werkgevers in de regio zit, als structurele reisfunctie?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: mobiliteitsregeling
+        where: artikel 2 leden 3 en 4
+    expected_sections:
+      - source_id: mobiliteitsregeling
+        section: Artikel 2 Wie in aanmerking komt voor een persoonlijke leaseauto
+    key_points:
+      - Een structurele reisfunctie vraagt een reispatroon van naar verwachting ten minste zes maanden en gemiddeld ten minste twee dagen per werkweek buiten de standplaats, of 12.000 dienstkilometers per jaar.
+      - De regeling noemt een arbeidsdeskundige met regionale werkplekonderzoeken als voorbeeld van iemand die in aanmerking kan komen.
+    note: >-
+      Twee eerdere beurten: demovraag 3 (ronde 2) en de knop over de structurele
+      reisfunctie die het model onder demovraag 3 schreef (run 2026-11-28-v043-A,
+      vervolgvragen). Het onderwerp staat in de laatste beurt, de feiten over de
+      medewerker alleen in de eerste.
+
+  - id: T5
+    kind: standalone
+    first_question: >-
+      Ik ben vanochtend ziek wakker geworden. Moet ik naar de huisarts voor een
+      verklaring, en word ik gekort voor de eerste ziektedag?
+    first_answer: |-
+      Nee, voor de ziekmelding hoef je geen verklaring van de huisarts over te leggen. Ook wordt bij een ziekmelding geen wachtdag, vakantie-uur of negatief urensaldo in rekening gebracht; de werkgever betaalt vanaf de eerste dag dat je door ziekte je werk niet kunt doen [1][2].
+
+      Wat verder geldt:
+      - Je meldt arbeidsongeschiktheid zo spoedig mogelijk, in beginsel vóór aanvang van de eerste gemiste dienst, via de tevoren bekendgemaakte route [1].
+      - Als je dat door omstandigheden niet zelf kunt doen, mag een ander het bericht overbrengen [1].
+      - De werkgever mag vragen naar je bereikbaarheid, de verwachte duur van je afwezigheid en afspraken waarvoor vervanging nodig is; medische vragen zijn voor de bedrijfsarts [1].
+      - Een spontaan meegedeelde diagnose wordt niet in het personeels- of verzuimdossier vastgelegd [1].
+    question: Hoeveel procent van mijn loon krijg ik in het tweede ziektejaar?
+    standalone_question: >-
+      Hoeveel procent van mijn loon krijg ik in het tweede ziektejaar?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 14.2
+    expected_sections:
+      - source_id: cao
+        section: 14.2 Loon en grondslag bij ziekte
+    key_points:
+      - De eerste 52 ziekteweken 100% van het loon, de 52 weken daarna 80%.
+    note: >-
+      De eerste vraag is demovraag 2; de antwoorden komen uit de run 2026-11-28-v043-A,
+      ronde 2. Hetzelfde onderwerp als de eerste beurt, maar de vraag staat op zichzelf en
+      moet ongewijzigd terugkomen.
+
+  - id: T6
+    kind: other_subject
+    first_question: >-
+      De vader van een medewerker is vannacht overleden. Hoeveel dagen bijzonder verlof
+      krijgt zij, en mag ze die ook na de uitvaart opnemen?
+    first_answer: |-
+      Zij heeft recht op **vijf werkdagen bijzonder betaald verlof** bij overlijden van haar vader, omdat een ouder onder deze regeling valt [1]. De dagen bij overlijden mogen in overleg **rondom het overlijden en de uitvaart worden verdeeld**, dus zij hoeft ze niet allemaal vóór de uitvaart op te nemen [1].
+
+      **Wat verder geldt:**
+      - Bij overlijden van een ouder is de aanspraak **vijf werkdagen** [1].
+      - De dagen bij overlijden mogen **in overleg rondom het overlijden en de uitvaart worden verdeeld** [1].
+    question: Hoeveel vakantie-uren krijg ik per jaar als ik 32 uur per week werk?
+    standalone_question: >-
+      Hoeveel vakantie-uren krijg ik per jaar als ik 32 uur per week werk?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 7.1
+    expected_sections:
+      - source_id: cao
+        section: 7.1 Opbouw en betaling van vakantie
+    key_points:
+      - 216 × 32/36 = 192 vakantie-uren per jaar.
+    note: >-
+      De eerste vraag is demovraag 9; de antwoorden komen uit de run 2026-11-28-v043-A,
+      ronde 2. Beide gaan over verlof; uit de eerste beurt mag niets (overlijden, vader)
+      in de vraag sluipen.

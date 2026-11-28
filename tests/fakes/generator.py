@@ -1,9 +1,15 @@
-"""Fake of the `Generator` port: streams fixed events, fails or hangs."""
+"""Fakes of the `Generator` port: fixed events that fail or hang, or one text per call."""
 
 import asyncio
 from collections.abc import AsyncGenerator
 
-from polbot.generation.generator import GenerationError, GenerationEvent, Prompt
+from polbot.generation.generator import (
+    GenerationEnd,
+    GenerationError,
+    GenerationEvent,
+    Prompt,
+    TextDelta,
+)
 
 
 class FakeGenerator:
@@ -40,3 +46,20 @@ class FakeGenerator:
                 raise GenerationError("fake model call failed")
         finally:
             self.closed = True
+
+
+class ScriptedGenerator:
+    """Answers each call with the next text of its script, then ends with `end`."""
+
+    def __init__(self, texts: tuple[str, ...], end: GenerationEnd) -> None:
+        """Keep the texts, one per call, and the end event of every call."""
+        self.texts = texts
+        self.end = end
+        self.calls = 0
+
+    async def stream(self, prompt: Prompt) -> AsyncGenerator[GenerationEvent]:
+        """Yield the next text of the script as one delta, then the end event."""
+        text = self.texts[self.calls]
+        self.calls += 1
+        yield TextDelta(text)
+        yield self.end

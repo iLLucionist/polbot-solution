@@ -1,0 +1,182 @@
+"""The rewrite call: a follow-up question rewritten into a standalone question (design §5.5).
+
+It reads the stream of the same `Generator` port as the answer, on its own deployment, so
+`store=False`, the output limit and the platform signals of design §5.3 stay in one place.
+The model answers in JSON (Structured Outputs): first whether the new question refers to the
+conversation, then its subject and the facts the employee gave, and only then the question.
+Fields written before the answer work as a short reasoning step for a small model.
+"""
+
+import re
+from contextlib import aclosing
+from dataclasses import dataclass, replace
+from typing import Any
+
+from openai.types.responses import ResponseFormatTextJSONSchemaConfigParam
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from polbot.generation.generator import GenerationEnd, GenerationError, Generator, Prompt
+
+# The JSON schema of the answer, strict: every field required, nothing else allowed. The
+# model writes the fields in this order, so the question comes last.
+REWRITE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "refers_to_conversation": {"type": "boolean"},
+        "subject": {"type": "string"},
+        "user_facts": {"type": "array", "items": {"type": "string"}},
+        "standalone_question": {"type": "string"},
+    },
+    "required": ["refers_to_conversation", "subject", "user_facts", "standalone_question"],
+    "additionalProperties": False,
+}
+REWRITE_FORMAT: ResponseFormatTextJSONSchemaConfigParam = {
+    "type": "json_schema",
+    "name": "rewrite",
+    "strict": True,
+    "schema": REWRITE_SCHEMA,
+}
+
+
+class RewriteOutput(BaseModel):
+    """What the model wrote, field by field, in the order of `REWRITE_FORMAT`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    refers_to_conversation: bool
+    subject: str
+    user_facts: tuple[str, ...]
+    standalone_question: str
+
+
+class RewriteFormatError(GenerationError):
+    """The rewrite call completed, but its text is not the JSON of `REWRITE_FORMAT`."""
+
+
+@dataclass(frozen=True)
+class Rewrite:
+    """What the rewrite call gave: the question to use, what the model wrote, and the end.
+
+    `question` is empty and `output` None when the call did not complete. Whether the
+    question is usable (empty, too long) is decided by the caller. `attempts` is 2 when the
+    first call needed a second try (`needs_second_try`); `end` is that of the last call.
+    """
+
+    question: str
+    output: RewriteOutput | None
+    end: GenerationEnd
+    attempts: int = 1
+
+
+def parse_rewrite_output(text: str) -> RewriteOutput:
+    """Return the fields of the model's JSON.
+
+    Raises:
+        RewriteFormatError: When the text is no JSON or does not match the format.
+    """
+    try:
+        return RewriteOutput.model_validate_json(text)
+    except ValidationError as error:
+        raise RewriteFormatError("the rewrite call returned no valid JSON") from error
+
+
+def chosen_question(question: str, output: RewriteOutput) -> str:
+    """Return the question to search with: the original when it needs no conversation.
+
+    A question that stands on its own comes back exactly as asked, whatever the model wrote
+    in `standalone_question`: code decides that, so the model cannot change a word of it.
+    """
+    if not output.refers_to_conversation:
+        return question
+    return output.standalone_question.strip()
+
+
+def is_copied(question: str, output: RewriteOutput) -> bool:
+    """Return whether the model says the question refers to the conversation, yet copied it.
+
+    Case and whitespace do not count: a copy with another capital is still a copy.
+    """
+    copy = " ".join(output.standalone_question.split()).casefold()
+    return output.refers_to_conversation and copy == " ".join(question.split()).casefold()
+
+
+def compact(text: str) -> str:
+    """Return the text in lower case without spaces or punctuation: "ziek melden" → "ziekmelden"."""
+    return re.sub(r"\W+", "", text.casefold())
+
+
+def misses_subject(question: str, output: RewriteOutput) -> bool:
+    """Return whether the rewrite of a question that refers back leaves out the subject it adds.
+
+    The model names the subject itself. Its words of four or more letters that the question
+    as asked lacks are what the rewrite must add; when none of them is in the rewritten
+    question ("Mag dat bij een vast contract?" for "proeftijd"), it is not standalone yet.
+    A word counts as present by its first six letters in the text without spaces, so
+    "sabbatical" covers "sabbaticalverlof" and "ziek melden" covers "ziekmelding". When the
+    subject adds no such word, it cannot be checked.
+    """
+    asked, rewritten = compact(question), compact(output.standalone_question)
+    words = re.findall(r"\w+", output.subject.casefold())
+    added = [word for word in words if len(word) >= 4 and word[:6] not in asked]
+    present = any(word[:6] in rewritten for word in added)
+    return output.refers_to_conversation and bool(added) and not present
+
+
+def needs_second_try(question: str, output: RewriteOutput) -> bool:
+    """Return whether the rewrite of a question that refers back is a copy or misses its subject."""
+    return is_copied(question, output) or misses_subject(question, output)
+
+
+async def read_text(generator: Generator, prompt: Prompt) -> tuple[str, GenerationEnd]:
+    """Read the stream of `generator` to its end and return the joined text with its end.
+
+    Raises:
+        GenerationError: When the call fails, or the stream stops without its end event.
+    """
+    # Close the stream whatever ends the reading, so the model call never stays open.
+    pieces: list[str] = []
+    end: GenerationEnd | None = None
+    async with aclosing(generator.stream(prompt)) as events:
+        async for event in events:
+            if isinstance(event, GenerationEnd):
+                end = event
+            else:
+                pieces.append(event.text)
+
+    # The port promises one end event; without it the call cannot be judged.
+    if end is None:
+        raise GenerationError("the rewrite stream stopped without an end event")
+    return "".join(pieces), end
+
+
+async def rewrite_once(generator: Generator, prompt: Prompt, question: str) -> Rewrite:
+    """Make one rewrite call for `question` and return the question to use with the output.
+
+    Raises:
+        GenerationError: When the call fails or the stream stops without its end event.
+        RewriteFormatError: When a completed call returned no valid JSON.
+    """
+    # A call that did not complete (filter, output limit) has no usable JSON.
+    text, end = await read_text(generator, prompt)
+    if end.status != "completed":
+        return Rewrite(question="", output=None, end=end)
+
+    output = parse_rewrite_output(text)
+    return Rewrite(question=chosen_question(question, output), output=output, end=end)
+
+
+async def rewrite_question(generator: Generator, prompt: Prompt, question: str) -> Rewrite:
+    """Make the rewrite call, and once more when the first answer needs a second try.
+
+    `generator` must ask for `REWRITE_FORMAT`; `prompt` holds the turns and `question`. The
+    second answer is used as it is, also when it copies again: the caller judges it.
+
+    Raises:
+        GenerationError: When a call fails or a stream stops without its end event.
+        RewriteFormatError: When a completed call returned no valid JSON.
+    """
+    first = await rewrite_once(generator, prompt, question)
+    if first.output is None or not needs_second_try(question, first.output):
+        return first
+    second = await rewrite_once(generator, prompt, question)
+    return replace(second, attempts=2)

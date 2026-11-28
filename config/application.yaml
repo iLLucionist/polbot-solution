@@ -52,6 +52,18 @@ embeddingDeploymentType: Standard
 embeddingCapacity: 350
 embeddingDimensions: 3072
 
+# The rewrite call of a follow-up question (design §5.5, §17 "Aanbevolen modellen").
+# Until N-01 grants quota for the recommended rewrite model: the chat model. Its
+# reasoning effort is low, not none: with none it returned a follow-up such as
+# "En bij een vast contract?" unchanged, with low every follow-up of the question
+# pairs was rewritten (measured in M0-C08 unit A on 2026-11-28, p95 below 2 s).
+# rewriteModel is read by nobody until that model gets a deployment of its own; the
+# orchestrator uses the deployment name. That name is a value per environment,
+# rewriteDeploymentName, and optional: without it the rewrite call uses
+# chatDeploymentName. The output limit is maxOutputTokens.
+rewriteModel: gpt-5.4-mini
+rewriteReasoningEffort: low
+
 # Retrieval: candidates from Search, chunks passed to the model, and at most this
 # many chunks per source (design §5.2). Dutch analyzer on content and title (design §13.4).
 searchCandidates: 30

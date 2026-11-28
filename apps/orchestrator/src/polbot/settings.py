@@ -1,7 +1,7 @@
 """Settings of the orchestrator: one object, read and validated once at startup (design §12.1).
 
 The values come from three places, the later overriding the earlier:
-`config/application.yaml` with the prompt file, locally `.local/outputs.<env>.json`,
+`config/application.yaml` with the prompt files, locally `.local/outputs.<env>.json`,
 and environment variables. A value has the same name everywhere, in the spelling of the place:
 `searchIndexName` in YAML and JSON, `search_index_name` here, `SEARCH_INDEX_NAME`
 in the environment. No other code reads an environment variable or a config file.
@@ -96,19 +96,27 @@ class Settings(BaseSettings):
     top_k: PositiveInt
     max_chunks_per_source: PositiveInt
 
+    # The rewrite call of design §5.5. Its reasoning effort has no default: a missing value
+    # refuses the start, because the right value is measured (§17, "Wat pas tijdens M0
+    # blijkt"). Its output limit is max_output_tokens.
+    rewrite_reasoning_effort: ReasoningEffort
+
     # Per environment: endpoints, names and the identity (design §12.1, §12.2). An empty
     # client ID would ask for a system-assigned identity, which gets no token (§6 keuze 7).
     search_endpoint: str
     search_index_name: str
     foundry_endpoint: str
     chat_deployment_name: str
+    rewrite_deployment_name: str | None = None
     embedding_deployment_name: str
     storage_blob_endpoint: str
     orchestrator_identity_client_id: str = Field(min_length=1)
 
-    # Texts for the user, and the instructions of the grounded prompt (design §5.4).
+    # Texts for the user, the instructions of the grounded prompt (design §5.4) and those
+    # of the rewrite call (§5.5).
     user_texts: UserTexts
     grounded_prompt: str = Field(min_length=1)
+    rewrite_prompt: str = Field(min_length=1)
 
     # Set by Azure: the image tag by Bicep (design §12.1), CONTAINER_APP_NAME and
     # CONTAINER_APP_REPLICA_NAME in every Container App. Outside Azure all three are empty.
@@ -121,6 +129,14 @@ class Settings(BaseSettings):
     def in_container_app(self) -> bool:
         """Return whether the app runs in an Azure Container App."""
         return self.container_app_name is not None
+
+    @property
+    def rewrite_deployment(self) -> str:
+        """Return the deployment of the rewrite call: its own when set, else the chat deployment.
+
+        Design §5.5: while `rewriteModel` is the chat model, it is the same deployment.
+        """
+        return self.rewrite_deployment_name or self.chat_deployment_name
 
     @model_validator(mode="after")
     def refuse_dev_chat_mode_in_container_app(self) -> Self:
@@ -177,8 +193,10 @@ def read_outputs(path: Path) -> dict[str, Any]:
     return snake_case_keys(names)
 
 
-def load_settings(config_file: Path, prompt_file: Path, outputs_folder: Path) -> Settings:
-    """Read the config and prompt files, the outputs of `ENVIRONMENT` if set, and the environment.
+def load_settings(config_file: Path, prompts_folder: Path, outputs_folder: Path) -> Settings:
+    """Read the config file, the prompts, the outputs of `ENVIRONMENT` if set, and the environment.
+
+    The prompts folder holds `grounded-answer.md` and `rewrite-question.md`.
 
     Raises:
         pydantic.ValidationError: When a value is missing or invalid, or the
@@ -186,7 +204,8 @@ def load_settings(config_file: Path, prompt_file: Path, outputs_folder: Path) ->
     """
     # The files first; on a workstation the outputs file adds the values Bicep sets in Azure.
     values = read_application_config(config_file)
-    values["grounded_prompt"] = prompt_file.read_text(encoding="utf-8")
+    values["grounded_prompt"] = (prompts_folder / "grounded-answer.md").read_text(encoding="utf-8")
+    values["rewrite_prompt"] = (prompts_folder / "rewrite-question.md").read_text(encoding="utf-8")
     environment = LocalEnvironment().environment
     if environment is not None:
         values |= read_outputs(outputs_folder / f"outputs.{environment}.json")

@@ -47,6 +47,16 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   eenheid E (`tests/integration/`): Search met en zonder geldige entitlement, één gestreamde modelaanroep (de enige
   die geld kost, een fractie van een cent), en een leeslink naar een bron, met en zonder handtekening. Vooraf
   `az login` en `.local/outputs.sandbox.json`; de tests zetten zelf `ENVIRONMENT=sandbox`.
+  Sinds C08 eenheid A ook `tests/integration/test_rewrite.py`: de herschrijfaanroep vijf keer per vraagpaar uit
+  `evals/quality/demo_questions.yaml`, voor `follow_up_pairs` (gebruikt bij het schrijven van de prompt, 60 aanroepen)
+  en voor `test_pairs` (geschreven nadat de prompt vastlag, 30 aanroepen). Per vraag zoekt hij ook in de index: staat
+  een verwachte bron in de top-k, voor de herschreven vraag, de vervolgvraag zoals gesteld en de opgeschreven vraag.
+  Eén lijst: `uv run pytest -m integration -k "rewrite and test_pairs"`. Per lijst schrijft hij de velden van het
+  model, de duur, de tokens en de zoekuitkomst naar `.local/rewrite-runs/<tijd>-<lijst>.json`.
+- De herschrijfaanroep (sinds C08 eenheid A; design §5.5): `rewriteReasoningEffort` in `config/application.yaml`; de
+  deployment is `rewriteDeploymentName` per omgeving en zonder die waarde `chatDeploymentName`. `rewriteModel` leest
+  nog niemand. De uitvoergrens is `maxOutputTokens`. Het model antwoordt in JSON (Structured Outputs); is de vraag
+  zonder het gesprek te begrijpen, dan geeft de code haar letterlijk terug.
 - Bicep: `az bicep build --file infra/foundation.bicep` en `az bicep lint --file infra/foundation.bicep`, net zo voor
   `infra/app.bicep` en de modules; de linterregels staan in `infra/bicepconfig.json`. Een parameterbestand:
   `IMAGE_TAG=<tag> az bicep build-params --file infra/environments/sandbox.app.bicepparam --stdout`.
@@ -64,7 +74,8 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   De scripts hebben die regel daarom niet; het manifest eist `powershell-yaml`.
 - `ENVIRONMENT=sandbox uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`
   start de app; `curl -s localhost:8000/health/live` geeft `{"status":"ok"}`. Het settings-object (sinds C04
-  eenheid A) leest `config/application.yaml` en (sinds C04 eenheid C) de prompt `prompts/grounded-answer.md`, met
+  eenheid A) leest `config/application.yaml` en de prompts in `prompts/`: `grounded-answer.md` (sinds C04 eenheid C) en
+  `rewrite-question.md` (sinds C08 eenheid A), met
   `ENVIRONMENT` ook `.local/outputs.<env>.json`, en daarna de
   omgevingsvariabelen, die beide overschrijven (`HTTP_CHAT_MODE=dev`, `ALLOWED_CHANNELS='["teams_personal","http"]'`;
   een lijst als JSON). Zonder `ENVIRONMENT` of zonder outputs-bestand weigert de app te starten en noemt hij de

@@ -19,12 +19,10 @@ ENVIRONMENT = "sandbox"
 
 @pytest.fixture(scope="session")
 def settings() -> Settings:
-    """Return the settings of the sandbox from application.yaml, the prompt and the outputs."""
+    """Return the settings of the sandbox from application.yaml, the prompts and the outputs."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("ENVIRONMENT", ENVIRONMENT)
-        return load_settings(
-            Path("config/application.yaml"), Path("prompts/grounded-answer.md"), Path(".local")
-        )
+        return load_settings(Path("config/application.yaml"), Path("prompts"), Path(".local"))
 
 
 def run_with_clients[T](settings: Settings, use: Callable[[AzureClients], Awaitable[T]]) -> T:

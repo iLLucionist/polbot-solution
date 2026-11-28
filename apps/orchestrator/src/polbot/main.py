@@ -156,9 +156,7 @@ def create_app_from_environment() -> FastAPI:
     repository root locally, /app in the image, where the Dockerfile puts `config/` and
     `prompts/` at the same place. Refused settings surface as uvicorn's traceback.
     """
-    settings = load_settings(
-        Path("config/application.yaml"), Path("prompts/grounded-answer.md"), Path(".local")
-    )
+    settings = load_settings(Path("config/application.yaml"), Path("prompts"), Path(".local"))
     configure_logging(settings)
     clients = create_clients(settings)
     return create_app(settings, clients, build_audit_sink(settings, clients))

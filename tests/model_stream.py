@@ -14,6 +14,7 @@ from openai import AsyncOpenAI
 from openai.types.responses import (
     Response,
     ResponseCompletedEvent,
+    ResponseFormatTextConfigParam,
     ResponseIncompleteEvent,
     ResponseTextDeltaEvent,
 )
@@ -111,7 +112,11 @@ def refusing(status: int, body: dict[str, Any]) -> Handler:
     return lambda request: httpx2.Response(status, json=body)
 
 
-def generator(handler: Handler, reasoning_effort: ReasoningEffort = "low") -> ResponsesGenerator:
+def generator(
+    handler: Handler,
+    reasoning_effort: ReasoningEffort = "low",
+    text_format: ResponseFormatTextConfigParam | None = None,
+) -> ResponsesGenerator:
     """Return the adapter on a real client whose requests go to `handler`."""
     client = AsyncOpenAI(
         base_url="https://aif-made-up.openai.azure.com/openai/v1/",
@@ -119,7 +124,9 @@ def generator(handler: Handler, reasoning_effort: ReasoningEffort = "low") -> Re
         max_retries=0,
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)),
     )
-    return ResponsesGenerator(client, "chat-made-up", MAX_OUTPUT_TOKENS, reasoning_effort)
+    return ResponsesGenerator(
+        client, "chat-made-up", MAX_OUTPUT_TOKENS, reasoning_effort, text_format
+    )
 
 
 def read_all(adapter: ResponsesGenerator) -> list[GenerationEvent]:

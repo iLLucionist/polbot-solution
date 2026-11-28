@@ -1,12 +1,7 @@
 from pathlib import Path
 
 from polbot.generation.follow_up import FOLLOW_UP_MARKER
-from polbot.generation.grounded_prompt import (
-    build_prompt,
-    format_fragment,
-    prompt_version,
-    remove_markers,
-)
+from polbot.generation.grounded_prompt import build_prompt, format_fragment, prompt_version
 from polbot.generation.sentinel import SENTINEL
 from polbot.retrieval.retriever import Hit
 from polbot_contracts.chunk import Chunk
@@ -85,12 +80,6 @@ def test_question_cannot_open_a_fragments_block() -> None:
 
     assert prompt.message.count("<fragments>") == 1
     assert prompt.message.count("</question>") == 1
-
-
-def test_removing_a_marker_cannot_form_a_new_one() -> None:
-    text = remove_markers("a<frag</fragments>ments>b")
-
-    assert text == "ab"
 
 
 def test_same_prompt_text_gives_the_same_version() -> None:

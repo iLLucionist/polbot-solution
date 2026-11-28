@@ -3,6 +3,7 @@
 from collections.abc import AsyncGenerator
 
 from openai import AsyncOpenAI, BadRequestError, OpenAIError, omit
+from openai.types.responses import ResponseFormatTextConfigParam, ResponseTextConfigParam
 from openai.types.shared import ReasoningEffort
 from openai.types.shared_params import Reasoning
 
@@ -18,7 +19,8 @@ class ResponsesGenerator:
     """Streams the answer of one chat deployment through the Responses API.
 
     The client comes ready with its address and token, so this class knows nothing
-    of Azure credentials.
+    of Azure credentials. With a text format the model writes JSON that matches it
+    (Structured Outputs); without one it writes plain text.
     """
 
     def __init__(
@@ -27,12 +29,14 @@ class ResponsesGenerator:
         deployment: str,
         max_output_tokens: int,
         reasoning_effort: ReasoningEffort,
+        text_format: ResponseFormatTextConfigParam | None = None,
     ) -> None:
-        """Keep the client, the deployment, the output limit and the reasoning effort, if any."""
+        """Keep the client, deployment, output limit, reasoning effort and text format."""
         self.client = client
         self.deployment = deployment
         self.max_output_tokens = max_output_tokens
         self.reasoning_effort: ReasoningEffort = reasoning_effort
+        self.text_format = text_format
 
     async def stream(self, prompt: Prompt) -> AsyncGenerator[GenerationEvent]:
         """Yield the text deltas of the answer and then exactly one `GenerationEnd`.
@@ -43,10 +47,11 @@ class ResponsesGenerator:
         Raises:
             GenerationError: When the call fails for a reason that is no platform signal.
         """
-        # Every call carries the output limit (design §5.3, §5.6). The reasoning effort
-        # goes only when configured. store=False: the platform does not keep the response
-        # for later retrieval, which it does for 30 days by default (design §5.3).
+        # Every call carries the output limit (design §5.3, §5.6). The reasoning effort and
+        # the text format go only when configured. store=False: the platform does not keep
+        # the response for later retrieval, which it does for 30 days by default (design §5.3).
         reasoning = Reasoning(effort=self.reasoning_effort) if self.reasoning_effort else omit
+        text = ResponseTextConfigParam(format=self.text_format) if self.text_format else omit
         try:
             stream = await self.client.responses.create(
                 model=self.deployment,
@@ -54,6 +59,7 @@ class ResponsesGenerator:
                 input=prompt.message,
                 max_output_tokens=self.max_output_tokens,
                 reasoning=reasoning,
+                text=text,
                 store=False,
                 stream=True,
             )

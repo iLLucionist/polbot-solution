@@ -17,6 +17,7 @@ from tests.model_stream import (
 )
 
 from polbot.generation.generator import GenerationEnd, TextDelta
+from polbot.generation.rewrite import REWRITE_FORMAT, rewrite_question
 
 FILTERED_VIOLENCE = [
     {
@@ -46,6 +47,42 @@ def test_model_call_stores_nothing_at_the_platform() -> None:
     read_all(adapter)
 
     assert [request["store"] for request in requests] == [False]
+
+
+REWRITE_JSON = (
+    '{"refers_to_conversation": true, "subject": "proeftijd", "user_facts": [], '
+    '"standalone_question": "Hoe lang is de proeftijd bij een vast contract?"}'
+)
+
+
+def rewrite_requests() -> list[dict[str, Any]]:
+    requests: list[dict[str, Any]] = []
+    handler = streaming(requests, delta(REWRITE_JSON), completed())
+    adapter = generator(handler, text_format=REWRITE_FORMAT)
+    asyncio.run(rewrite_question(adapter, PROMPT, "En bij een vast contract?"))
+    return requests
+
+
+def test_rewrite_call_stores_nothing_at_the_platform() -> None:
+    requests = rewrite_requests()
+
+    assert [(r["store"], r["max_output_tokens"]) for r in requests] == [(False, MAX_OUTPUT_TOKENS)]
+
+
+def test_rewrite_call_asks_for_the_strict_json_format() -> None:
+    requests = rewrite_requests()
+
+    assert [request["text"]["format"] for request in requests] == [REWRITE_FORMAT]
+    assert requests[0]["text"]["format"]["strict"] is True
+
+
+def test_answer_call_asks_for_no_text_format() -> None:
+    requests: list[dict[str, Any]] = []
+    adapter = generator(streaming(requests, delta("Twee maanden [1]."), completed()))
+
+    read_all(adapter)
+
+    assert "text" not in requests[0]
 
 
 def test_hit_output_limit_gives_output_limit() -> None:
