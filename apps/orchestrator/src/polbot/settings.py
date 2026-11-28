@@ -73,14 +73,15 @@ class Settings(BaseSettings):
     top_k: PositiveInt
     max_chunks_per_source: PositiveInt
 
-    # Per environment: endpoints, names and the identity (design §12.1, §12.2).
+    # Per environment: endpoints, names and the identity (design §12.1, §12.2). An empty
+    # client ID would ask for a system-assigned identity, which gets no token (§6 keuze 7).
     search_endpoint: str
     search_index_name: str
     foundry_endpoint: str
     chat_deployment_name: str
     embedding_deployment_name: str
     storage_blob_endpoint: str
-    orchestrator_identity_client_id: str
+    orchestrator_identity_client_id: str = Field(min_length=1)
 
     # Texts for the user, and the instructions of the grounded prompt (design §5.4).
     user_texts: UserTexts

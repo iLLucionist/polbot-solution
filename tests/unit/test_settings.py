@@ -161,6 +161,11 @@ def test_missing_user_text_refuses_start(make_settings: Callable[..., Settings])
         make_settings(user_texts={"status": "Ik zoek…"})
 
 
+def test_empty_identity_client_id_refuses_start(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError):
+        make_settings(orchestrator_identity_client_id="")
+
+
 def test_refused_allowlist_does_not_show_its_value(make_settings: Callable[..., Settings]) -> None:
     with pytest.raises(ValidationError) as refusal:
         make_settings(allowed_user_object_ids=OBJECT_ID)
