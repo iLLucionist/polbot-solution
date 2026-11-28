@@ -195,6 +195,111 @@ General:
   logic and no inline scripts in YAML; no secrets.
 - Add a template only when a second pipeline needs it.
 
+### Svelte and TypeScript
+
+The live view (`apps/liveview/`, design §4.3) is the only frontend in M0. The
+style rules above hold here too: plain functions, composition, about 40 lines
+per function, no clever constructs, no leftovers, names from the design.
+
+Tooling:
+
+- Yarn 4, run in `apps/liveview/` only. The release is committed in
+  `.yarn/releases/` and named by `yarnPath` in `.yarnrc.yml`, which also sets
+  `nodeLinker: node-modules` (SvelteKit writes `$app/tsconfig` into
+  `node_modules`), `defaultSemverRangePrefix: ""` and `enableTelemetry: false`.
+  `packageManager` in `package.json` names the same version. No npm, pnpm or
+  Bun, no global packages.
+- `yarn install --immutable` installs from `yarn.lock`, which is committed.
+  `yarn add <pkg>` only after the builder approved the package; a new package,
+  also a dev dependency, needs that approval, like a Python one.
+- Node is pinned in `apps/liveview/.nvmrc` and in `engines` of `package.json`.
+- Run scripts as `yarn run <script>`: `check` is a built-in of Yarn 1.
+
+SvelteKit 3, not 2:
+
+- Before writing code that uses a Svelte or SvelteKit API, read its page at
+  svelte.dev; the SvelteKit 3 migration guide lists what changed. Nothing from
+  memory of SvelteKit 2 or Svelte 4: no `svelte.config.js`, `$lib`,
+  `$app/stores`, `$app/environment`, `base` from `$app/paths`, `export let`,
+  `on:click`, `$:` or `<slot>`.
+- Built to static files with `@sveltejs/adapter-static` in SPA mode:
+  `ssr = false` in the root `+layout.ts`, `fallback: 'index.html'`, base path
+  `/liveview`. All config lives in the `sveltekit()` plugin in
+  `vite.config.ts`. `tsconfig.json` extends `$app/tsconfig`.
+- Imports from `src/lib` use `#lib/…` with the file extension
+  (`#lib/core/frames.ts`).
+- No file name with a `server` or `remote` segment and no folder named
+  `server`: SvelteKit 3 treats them as server-only or remote modules.
+
+Svelte 5:
+
+- Runes only: `$state`, `$state.raw`, `$derived`, `$effect`, `$props`. No
+  `svelte/store`, no state library.
+- Shared state is one `.svelte.ts` module in `lib/state/`. It exports an
+  object or functions, never a `$state` variable that is reassigned.
+- Data from the orchestrator (the graph, a trace) is held in `$state.raw` and
+  replaced as a whole, never changed in place.
+- `$derived` for anything computed from state. `$effect` only to talk to
+  something outside Svelte, never to copy one state into another.
+
+Structure, the same split as in Python:
+
+- `routes/+page.svelte`: the one route; it only composes.
+- `lib/contracts/`: types of the graph and the trace, written by hand after
+  `polbot_contracts`.
+- `lib/core/`: pure functions on plain, readonly data (a trace to frames). No
+  DOM, no fetch, no clock, no runes; time comes in as an argument.
+- `lib/api/`: all I/O: the graph, the event stream, the question to
+  `/v1/chat`. One function builds every address from the base path; no other
+  file types an address. Only addresses of the page's own origin.
+- `lib/state/`: one module with the graph, the current trace and the
+  playback.
+- `lib/components/`: components that only draw.
+
+Components and style:
+
+- One component per file, small: under about 150 lines with markup and style.
+  Props in, callbacks out (`onselect`). No component fetches or imports from
+  `lib/api/`.
+- `GraphCanvas.svelte` is the only file that knows the 3D library. It mounts
+  the renderer with an attachment (`{@attach}`) whose cleanup disposes of it,
+  because a WebGL context leaks otherwise. It hands the library a copy of the
+  graph: the library writes positions into the objects it gets.
+- TypeScript strict. No `any`, no `@ts-ignore`; a cast with `as` only where
+  JSON comes in, in `lib/api/`. `const` and readonly data; a function returns
+  a new value and does not change its arguments. A `function` declaration for
+  an exported function, an arrow function for a callback.
+- No UI kit, no CSS framework: the scoped `<style>` of each component and one
+  `src/app.css` with CSS custom properties for colour and spacing. One fixed
+  dark theme. With reduced motion asked by the browser, the end state shows
+  at once.
+- Comments: each module starts with a `/** … */` comment that says what it
+  holds; each exported function and type has a TSDoc comment whose first line
+  says what it does; `@param` and `@returns` only for what the types do not
+  show. Each component starts with `<!-- @component … -->` saying what it
+  draws. The paragraph rule above holds.
+- The console carries IDs and outcomes, never question or answer text. The
+  page holds no token or key.
+
+Tests:
+
+- Vitest, in the Node environment, no network. A test sits next to its
+  module: `*.test.ts`, or `*.svelte.test.ts` where it uses runes. The name is
+  the behaviour: `test('seeds light first', …)`.
+- `lib/core/`: every function. `lib/state/`: every change of the playback.
+  `lib/api/`: the function that builds the addresses, with base path
+  `/liveview`.
+- What depends on SvelteKit 3 is proven by a test, not by reading: the build
+  check (`yarn run test:build`, after `yarn run build`) reads `build/` and
+  asserts that `index.html` exists, that every script and stylesheet in it
+  resolves under `/liveview/_app/`, and that no file lies outside those.
+- No component tests in M0; what only shows in the browser is checked by
+  hand and recorded in the PBI.
+
+Checks, in `apps/liveview/`: `yarn run check` (svelte-check), `yarn run lint`
+(ESLint and `prettier --check`), `yarn run test`, `yarn run build` and
+`yarn run test:build`.
+
 ## Tests
 
 Design §14.1 is the test strategy. In short:
