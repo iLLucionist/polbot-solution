@@ -114,7 +114,7 @@ function Get-HttpStatusCode {
     Sends one GET to an address and returns the HTTP status code. The only function that sends an HTTP request.
     .DESCRIPTION
     A status that is not 2xx comes back as a code; an address that cannot be
-    reached stops with the error of Invoke-WebRequest.
+    reached stops with the error of Invoke-WebRequest. Shows no progress bar.
     .PARAMETER Uri
     The address, such as https://<host>/health/ready.
     #>
@@ -124,7 +124,8 @@ function Get-HttpStatusCode {
         [Parameter(Mandatory)] [string] $Uri
     )
 
-    return (Invoke-WebRequest -Uri $Uri -Method Get -SkipHttpErrorCheck -TimeoutSec 30).StatusCode
+    # No progress bar: a terminal draws it as blank lines between the output of the script.
+    return (Invoke-WebRequest -Uri $Uri -Method Get -SkipHttpErrorCheck -TimeoutSec 30 -ProgressAction SilentlyContinue).StatusCode
 }
 
 function Invoke-ContainerAppReadinessCheck {

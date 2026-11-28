@@ -81,6 +81,16 @@ Describe 'Test-LatestRevisionServing' {
     }
 }
 
+Describe 'Get-HttpStatusCode' {
+    It 'shows no progress bar, which a terminal draws as blank lines' {
+        Mock Invoke-WebRequest { [pscustomobject]@{ StatusCode = 200 } } -ModuleName ContainerAppReadiness
+
+        $null = Get-HttpStatusCode -Uri 'https://ca-made-up.example/health/ready'
+
+        Should -Invoke Invoke-WebRequest -ModuleName ContainerAppReadiness -Times 1 -Exactly -ParameterFilter { $ProgressAction -eq 'SilentlyContinue' }
+    }
+}
+
 Describe 'Invoke-ContainerAppReadinessCheck' {
     BeforeAll {
         # az answers the revision state, or the host name of the revision it is asked about.
