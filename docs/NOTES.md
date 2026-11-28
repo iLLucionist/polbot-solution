@@ -43,7 +43,8 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   De scripts hebben die regel daarom niet; het manifest eist `powershell-yaml`.
 - `ENVIRONMENT=sandbox uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`
   start de app; `curl -s localhost:8000/health/live` geeft `{"status":"ok"}`. Het settings-object (sinds C04
-  eenheid A) leest `config/application.yaml`, met `ENVIRONMENT` ook `.local/outputs.<env>.json`, en daarna de
+  eenheid A) leest `config/application.yaml` en (sinds C04 eenheid C) de prompt `prompts/grounded-answer.md`, met
+  `ENVIRONMENT` ook `.local/outputs.<env>.json`, en daarna de
   omgevingsvariabelen, die beide overschrijven (`HTTP_CHAT_MODE=dev`, `ALLOWED_CHANNELS='["teams_personal","http"]'`;
   een lijst als JSON). Zonder `ENVIRONMENT` of zonder outputs-bestand weigert de app te starten en noemt hij de
   ontbrekende velden. Bij het starten logt hij het aantal ID's op de allowlist; nul geeft een waarschuwing.

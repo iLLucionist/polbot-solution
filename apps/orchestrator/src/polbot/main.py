@@ -45,7 +45,10 @@ def create_app_from_environment() -> FastAPI:
     """Set up logging and read the settings, then build the app; the factory uvicorn calls.
 
     The paths are relative to the working folder: the repository root locally, /app
-    in the image, where the Dockerfile puts `config/` at the same place.
+    in the image, where the Dockerfile puts `config/` and `prompts/` at the same place.
     """
     logging.basicConfig(level=logging.INFO)
-    return create_app(load_settings(Path("config/application.yaml"), Path(".local")))
+    settings = load_settings(
+        Path("config/application.yaml"), Path("prompts/grounded-answer.md"), Path(".local")
+    )
+    return create_app(settings)

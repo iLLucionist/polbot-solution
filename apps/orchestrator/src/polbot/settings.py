@@ -1,8 +1,8 @@
 """Settings of the orchestrator: one object, read and validated once at startup (design §12.1).
 
 The values come from three places, the later overriding the earlier:
-`config/application.yaml`, locally `.local/outputs.<env>.json`, and environment
-variables. A value has the same name everywhere, in the spelling of the place:
+`config/application.yaml` with the prompt file, locally `.local/outputs.<env>.json`,
+and environment variables. A value has the same name everywhere, in the spelling of the place:
 `searchIndexName` in YAML and JSON, `search_index_name` here, `SEARCH_INDEX_NAME`
 in the environment. No other code reads an environment variable or a config file.
 """
@@ -82,8 +82,9 @@ class Settings(BaseSettings):
     storage_blob_endpoint: str
     orchestrator_identity_client_id: str
 
-    # Texts for the user.
+    # Texts for the user, and the instructions of the grounded prompt (design §5.4).
     user_texts: UserTexts
+    grounded_prompt: str = Field(min_length=1)
 
     # Set by Azure: the image tag by Bicep (design §12.1), CONTAINER_APP_NAME in every
     # Container App. Outside Azure both are empty.
@@ -150,8 +151,8 @@ def read_outputs(path: Path) -> dict[str, Any]:
     return snake_case_keys(names)
 
 
-def load_settings(config_file: Path, outputs_folder: Path) -> Settings:
-    """Read the config file, the outputs file of `ENVIRONMENT` if set, and the environment.
+def load_settings(config_file: Path, prompt_file: Path, outputs_folder: Path) -> Settings:
+    """Read the config and prompt files, the outputs of `ENVIRONMENT` if set, and the environment.
 
     Raises:
         pydantic.ValidationError: When a value is missing or invalid, or the
@@ -159,6 +160,7 @@ def load_settings(config_file: Path, outputs_folder: Path) -> Settings:
     """
     # The files first; on a workstation the outputs file adds the values Bicep sets in Azure.
     values = read_application_config(config_file)
+    values["grounded_prompt"] = prompt_file.read_text(encoding="utf-8")
     environment = LocalEnvironment().environment
     if environment is not None:
         values |= read_outputs(outputs_folder / f"outputs.{environment}.json")

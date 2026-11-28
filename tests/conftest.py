@@ -44,14 +44,17 @@ def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def make_settings() -> Callable[..., Settings]:
-    """Return a function that builds valid settings from the real application.yaml.
+    """Return a function that builds valid settings from the real application.yaml and prompt.
 
     Keyword arguments override single values, by field name.
     """
     application = read_application_config(Path("config/application.yaml"))
+    prompt: dict[str, Any] = {
+        "grounded_prompt": Path("prompts/grounded-answer.md").read_text(encoding="utf-8")
+    }
 
     def make(**overrides: Any) -> Settings:
         """Build the settings with the overrides applied."""
-        return Settings(**(application | DEPLOYMENT_VALUES | overrides))
+        return Settings(**(application | prompt | DEPLOYMENT_VALUES | overrides))
 
     return make

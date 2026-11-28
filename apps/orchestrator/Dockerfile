@@ -26,9 +26,10 @@ COPY apps/orchestrator/src apps/orchestrator/src
 RUN uv sync --frozen --no-dev --package polbot-orchestrator --no-editable
 ENV PATH="/app/.venv/bin:$PATH"
 
-# The application settings belong to the release, so they are in the image, at
-# the same relative path as in the repository (design §12.1). Environment files are not.
+# The application settings and the prompts belong to the release, so they are in the
+# image, at the same relative path as in the repository (design §12.1). Environment files are not.
 COPY config/application.yaml config/application.yaml
+COPY prompts prompts
 
 # Run as a user without root rights; /app stays owned by root, so the app cannot
 # change its own code; it may write only outside /app, in its home folder or /tmp.

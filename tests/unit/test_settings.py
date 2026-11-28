@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from polbot.settings import Settings, load_settings, log_allowlist_size
 
 CONFIG_FILE = Path("config/application.yaml")
+PROMPT_FILE = Path("prompts/grounded-answer.md")
 OBJECT_ID = "00000000-0000-0000-0000-00000000000c"
 
 # An outputs file as the deploy scripts write it, with made-up values (design §12.2).
@@ -49,7 +50,7 @@ def test_settings_combine_application_yaml_and_every_outputs_section(
 ) -> None:
     monkeypatch.setenv("ENVIRONMENT", "sandbox")
 
-    settings = load_settings(CONFIG_FILE, write_outputs(tmp_path, OUTPUTS))
+    settings = load_settings(CONFIG_FILE, PROMPT_FILE, write_outputs(tmp_path, OUTPUTS))
 
     assert settings.http_chat_mode == "off"
     assert settings.top_k == 8
@@ -66,7 +67,7 @@ def test_environment_variables_override_application_yaml(
     monkeypatch.setenv("HTTP_CHAT_MODE", "dev")
     monkeypatch.setenv("ALLOWED_CHANNELS", '["teams_personal", "http"]')
 
-    settings = load_settings(CONFIG_FILE, write_outputs(tmp_path, OUTPUTS))
+    settings = load_settings(CONFIG_FILE, PROMPT_FILE, write_outputs(tmp_path, OUTPUTS))
 
     assert settings.http_chat_mode == "dev"
     assert settings.allowed_channels == ("teams_personal", "http")
@@ -78,7 +79,7 @@ def test_environment_variable_overrides_outputs_file(
     monkeypatch.setenv("ENVIRONMENT", "sandbox")
     monkeypatch.setenv("BUILDER_OBJECT_ID", "00000000-0000-0000-0000-0000000000ff")
 
-    settings = load_settings(CONFIG_FILE, write_outputs(tmp_path, OUTPUTS))
+    settings = load_settings(CONFIG_FILE, PROMPT_FILE, write_outputs(tmp_path, OUTPUTS))
 
     assert settings.builder_object_id == "00000000-0000-0000-0000-0000000000ff"
 
@@ -87,7 +88,7 @@ def test_without_environment_no_outputs_file_is_read(tmp_path: Path) -> None:
     folder = write_outputs(tmp_path, OUTPUTS)
 
     with pytest.raises(ValidationError, match="search_endpoint"):
-        load_settings(CONFIG_FILE, folder)
+        load_settings(CONFIG_FILE, PROMPT_FILE, folder)
 
 
 def test_missing_allowlist_refuses_start(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -95,14 +96,14 @@ def test_missing_allowlist_refuses_start(monkeypatch: pytest.MonkeyPatch, tmp_pa
     folder = write_outputs(tmp_path, outputs_without_allowlist())
 
     with pytest.raises(ValidationError, match="allowed_user_object_ids"):
-        load_settings(CONFIG_FILE, folder)
+        load_settings(CONFIG_FILE, PROMPT_FILE, folder)
 
 
 def test_empty_allowlist_is_accepted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("ENVIRONMENT", "sandbox")
     monkeypatch.setenv("ALLOWED_USER_OBJECT_IDS", "[]")
 
-    settings = load_settings(CONFIG_FILE, write_outputs(tmp_path, OUTPUTS))
+    settings = load_settings(CONFIG_FILE, PROMPT_FILE, write_outputs(tmp_path, OUTPUTS))
 
     assert settings.allowed_user_object_ids == ()
 
@@ -166,3 +167,20 @@ def test_refused_allowlist_does_not_show_its_value(make_settings: Callable[..., 
 
     assert "allowed_user_object_ids" in str(refusal.value)
     assert OBJECT_ID not in str(refusal.value)
+
+
+def test_settings_read_the_grounded_prompt(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "sandbox")
+
+    settings = load_settings(CONFIG_FILE, PROMPT_FILE, write_outputs(tmp_path, OUTPUTS))
+
+    assert settings.grounded_prompt == PROMPT_FILE.read_text(encoding="utf-8")
+
+
+def test_empty_prompt_file_refuses_start(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "sandbox")
+    prompt_file = tmp_path / "empty.md"
+    prompt_file.write_text("", encoding="utf-8")
+
+    with pytest.raises(ValidationError, match="grounded_prompt"):
+        load_settings(CONFIG_FILE, prompt_file, write_outputs(tmp_path, OUTPUTS))
