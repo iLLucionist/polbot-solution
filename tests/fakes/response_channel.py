@@ -11,11 +11,18 @@ class FakeResponseChannel:
     """Records every status, delta and final answer; fails on the operations it is told to.
 
     `final_attempts` also holds a final answer whose delivery failed; `finals` only the delivered.
+    An operation in `breaks_on` raises an error that is no `DeliveryError`: a fault of the
+    channel itself.
     """
 
-    def __init__(self, fails_on: frozenset[Operation] = frozenset()) -> None:
-        """Keep the operations that raise `DeliveryError`."""
+    def __init__(
+        self,
+        fails_on: frozenset[Operation] = frozenset(),
+        breaks_on: frozenset[Operation] = frozenset(),
+    ) -> None:
+        """Keep the operations that raise `DeliveryError` and those that raise another error."""
         self.fails_on = fails_on
+        self.breaks_on = breaks_on
         self.statuses: list[str] = []
         self.deltas: list[str] = []
         self.final_attempts: list[FinalAnswer] = []
@@ -39,6 +46,8 @@ class FakeResponseChannel:
         return DeliveryReceipt(message_id=f"fake-message-{len(self.finals)}")
 
     def _fail_if_asked(self, operation: Operation) -> None:
-        """Raise `DeliveryError` when this operation is told to fail."""
+        """Raise `DeliveryError` when the operation must fail, `RuntimeError` when it must break."""
         if operation in self.fails_on:
             raise DeliveryError(f"fake {operation} failed")
+        if operation in self.breaks_on:
+            raise RuntimeError(f"fake {operation} broke")

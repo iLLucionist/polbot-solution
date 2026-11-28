@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import traceback
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import aclosing
 from datetime import datetime
 from pathlib import Path
@@ -66,15 +66,32 @@ def error_location(error: Exception) -> str:
 def log_failure(turn_id: str, reason: OutcomeReason | None, error: Exception) -> None:
     """Log that a turn failed: its ID, the reason, and the type and place of the error.
 
-    Never the message of the error: it may hold question text or a read link.
+    Never the message of the error: it may hold question text or a read link. An error
+    that was raised from another one is named by that cause: there it went wrong.
     """
+    source = error.__cause__ if isinstance(error.__cause__, Exception) else error
     logger.error(
         "turn %s failed: %s (%s at %s)",
         turn_id,
         reason,
-        type(error).__name__,
-        error_location(error),
+        type(source).__name__,
+        error_location(source),
     )
+
+
+async def deliver_part(sending: Awaitable[None]) -> None:
+    """Await a status update or a piece of answer text that the channel is sending.
+
+    Raises:
+        DeliveryError: When the channel fails, with whatever error: a fault of the channel
+            itself is a failed delivery too (design §5.3).
+    """
+    try:
+        await sending
+    except DeliveryError:
+        raise
+    except Exception as error:
+        raise DeliveryError("the channel failed to deliver") from error
 
 
 class ChatService:
@@ -173,7 +190,7 @@ class ChatService:
         )
         if refusal is not None:
             return outcome_for(refusal), ()
-        await channel.send_status(settings.user_texts.status)
+        await deliver_part(channel.send_status(settings.user_texts.status))
 
         # Search with the entitlements; zero hits end the turn without a model call.
         hits = await self._search(turn)
@@ -238,10 +255,10 @@ class ChatService:
                 # Pass the text on. `streamed` is set before the first send: a send that
                 # fails or is cut off may still have shown text.
                 if turn.streamed:
-                    await channel.send_delta(event.text)
+                    await deliver_part(channel.send_delta(event.text))
                 elif check_sentinel(turn.answer) == "answer":
                     turn.streamed = True
-                    await channel.send_delta(turn.answer)
+                    await deliver_part(channel.send_delta(turn.answer))
 
         if turn.end is None:
             raise GenerationError("the model stream stopped without an end event")

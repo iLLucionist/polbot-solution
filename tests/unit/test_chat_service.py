@@ -52,14 +52,6 @@ class BrokenRetriever(FakeRetriever):
         raise RuntimeError(f"cannot search for {question}")
 
 
-class BrokenChannel(FakeResponseChannel):
-    """A channel with a fault of its own: its final message raises no `DeliveryError`."""
-
-    async def send_final(self, answer: FinalAnswer) -> DeliveryReceipt:
-        self.final_attempts.append(answer)
-        raise RuntimeError("stream already closed")
-
-
 class StreamWatchingChannel(FakeResponseChannel):
     """Fails every delta, and notes at the final message whether the model stream was closed."""
 
@@ -422,6 +414,32 @@ def test_failed_delta_closes_the_model_stream_before_the_final_message(
     assert channel.stream_closed_at_final is True
 
 
+def test_fault_of_the_channel_in_the_status_update_is_a_delivery_error(
+    make_settings: MakeSettings,
+) -> None:
+    fakes = Fakes(channel=FakeResponseChannel(breaks_on=frozenset({"send_status"})))
+
+    run_turn(make_settings(), fakes)
+
+    assert fakes.retriever.searches == []
+    assert only_event(fakes).outcome_reason == "delivery_error"
+
+
+def test_fault_of_the_channel_in_answer_text_is_a_delivery_error_logged_by_its_own_type(
+    make_settings: MakeSettings, caplog: pytest.LogCaptureFixture
+) -> None:
+    fakes = Fakes(channel=FakeResponseChannel(breaks_on=frozenset({"send_delta"})))
+
+    with caplog.at_level(logging.ERROR):
+        run_turn(make_settings(), fakes)
+
+    [message] = caplog.messages
+    assert only_event(fakes).outcome_reason == "delivery_error"
+    assert re.fullmatch(
+        r"turn id-3 failed: delivery_error \(RuntimeError at chat_service\.py:\d+ in \w+\)", message
+    )
+
+
 def test_failed_final_message_is_recorded_as_delivery_error_without_second_attempt(
     make_settings: MakeSettings,
 ) -> None:
@@ -442,7 +460,7 @@ def test_failed_final_message_is_recorded_as_delivery_error_without_second_attem
 def test_fault_of_the_channel_in_the_final_message_still_gives_the_audit_event(
     make_settings: MakeSettings,
 ) -> None:
-    fakes = Fakes(channel=BrokenChannel())
+    fakes = Fakes(channel=FakeResponseChannel(breaks_on=frozenset({"send_final"})))
 
     run_turn(make_settings(), fakes)
 
