@@ -22,6 +22,7 @@
         'Assignments.psm1',
         'Readiness.psm1',
         'ContainerAppReadiness.psm1',
+        'Pause.psm1',
         'TeamsApp.psm1',
         'Corpus.psm1'
     )
@@ -78,6 +79,11 @@
         'Get-RevisionFqdn',
         'Get-HttpStatusCode',
         'Invoke-ContainerAppReadinessCheck',
+        'Get-PauseTarget',
+        'Get-PausePlan',
+        'Format-PausePlan',
+        'Test-PauseConfirmation',
+        'Invoke-PausePlan',
         'Get-TeamsAppUpdateArgumentList',
         'Get-AccentColorArgumentList',
         'Get-CorpusDocumentPath',

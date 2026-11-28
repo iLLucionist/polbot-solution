@@ -319,6 +319,20 @@ alles loopt via Entra-rollen uit `config/rbac/assignments.csv`.
   outputs: `deploy-app.ps1` en `set-bot-secret.ps1` werken pas weer na een geslaagde run van `deploy-foundation.ps1`.
 - Search Basic kost ongeveer € 2,20 per dag zolang de service bestaat en kan niet worden gepauzeerd (design §16).
 
+## Pauzeren en hervatten (sinds C20; design §12.4, §16.2)
+- Pauzeren: `pwsh ./scripts/pause-environment.ps1 -Environment sandbox`. Het script toont eerst wat het doet, vraagt een
+  ja en daarna de naam van de omgeving, en zet dan de Container App op `minReplicas` 0 (een nieuwe revisie) en
+  verwijdert de Search-service met haar index. Registry, Storage, vault, Foundry, bot en Log Analytics blijven staan:
+  daarna ongeveer € 5 per maand in plaats van € 76. Met `-WhatIf` toont het alleen het plan. Een tweede pauze verandert
+  niets; met `searchSku: free` blijft Search staan.
+- Tijdens de pauze: de bot staat nog in Teams; een vraag maakt een replica wakker en eindigt met outcome `error`, met
+  een auditregel. Nog niet gezien (C20 eenheid B).
+- Hervatten: `pwsh ./scripts/deploy.ps1 -Environment sandbox`. Dat maakt Search opnieuw aan met de rollen uit de CSV,
+  zet `minReplicas` terug uit `sandbox.yaml` en bouwt de index. Tot de index staat en de rollen doorwerken (5 tot
+  10 minuten), eindigt iedere vraag met `error`: niet vlak voor een demo. Hoe lang het duurt en of de Search-naam
+  meteen weer vrij is, laat de eerste keer zien; faalt `deploy-foundation.ps1` op Search, wacht dan en draai opnieuw.
+- Draai `switch-region.ps1` niet tijdens een pauze.
+
 ## Opruimen en terugdraaien
 - De app weg: `az containerapp delete --name ca-polbot-api-poc-neu-01 --resource-group rg-polbot-poc-neu-01 --yes`.
   De image in de registry en de foundation blijven staan; `deploy-app.ps1` zet de app terug.
