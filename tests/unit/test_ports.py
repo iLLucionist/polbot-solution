@@ -12,7 +12,6 @@ from tests.fakes.source_link_provider import FakeSourceLinkProvider
 from polbot.audit.sink import AuditSink
 from polbot.auth.access import (
     AccessDenied,
-    AccessGranted,
     AuthorizationService,
     EntitlementResolver,
 )
@@ -68,20 +67,20 @@ def test_principal_refuses_unknown_channel() -> None:
         Principal.model_validate(PRINCIPAL.model_dump() | {"channel": "librechat"})
 
 
-def test_fake_entitlement_resolver_returns_its_access() -> None:
-    resolver: EntitlementResolver = FakeEntitlementResolver(AccessDenied("other_tenant"))
+def test_fake_entitlement_resolver_returns_its_entitlements() -> None:
+    resolver: EntitlementResolver = FakeEntitlementResolver(("all-employees",))
 
-    access = asyncio.run(resolver.resolve(PRINCIPAL))
+    entitlements = asyncio.run(resolver.resolve(PRINCIPAL))
 
-    assert access == AccessDenied("other_tenant")
+    assert entitlements == ("all-employees",)
 
 
 def test_fake_authorization_service_returns_its_access() -> None:
-    service: AuthorizationService = FakeAuthorizationService(AccessGranted(("all-employees",)))
+    service: AuthorizationService = FakeAuthorizationService(AccessDenied("other_tenant"))
 
     access = asyncio.run(service.authorize(PRINCIPAL))
 
-    assert access == AccessGranted(("all-employees",))
+    assert access == AccessDenied("other_tenant")
 
 
 def test_fake_retriever_records_the_entitlements_of_each_search() -> None:
