@@ -68,10 +68,19 @@ def test_chapter_a_hit_refers_to_gives_its_sections() -> None:
 def test_chunk_already_in_the_list_is_no_candidate() -> None:
     hits = ("mob-1", "mob-2", "cao-4")
 
-    candidates, trace = hit_links(hits, top_k=1, kinds=("siblings", "refers_to"), graph=GRAPH)
+    candidates, trace = hit_links(hits, top_k=3, kinds=("siblings", "refers_to"), graph=GRAPH)
 
     assert candidates == ()
     assert trace.links == ()
+
+
+def test_hit_below_top_k_can_come_along() -> None:
+    hits = ("mob-1", "cao-4", "mob-2")
+
+    candidates, trace = hit_links(hits, top_k=1, kinds=("siblings", "refers_to"), graph=GRAPH)
+
+    assert candidates == ("mob-2", "cao-4")
+    assert trace.hits == ("mob-1",)
 
 
 def test_only_the_first_top_k_hits_point_at_candidates() -> None:

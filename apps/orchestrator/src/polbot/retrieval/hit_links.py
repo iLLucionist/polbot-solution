@@ -77,8 +77,10 @@ def hit_links(
 ) -> tuple[tuple[str, ...], LinkTrace]:
     """Return the candidates the first `top_k` hits point at, with the trace of the step.
 
-    No chunk of `hit_ids` is a candidate, also not one after the first `top_k`. A candidate
-    two hits point at keeps the first link: the better hit, `siblings` before `refers_to`.
+    No chunk among the first `top_k` hits is a candidate: the model gets those already. A
+    hit further down the list can be one, because only the first `top_k` reach the model
+    (design §5.8). A candidate two hits point at keeps the first link: the better hit,
+    `siblings` before `refers_to`.
     `chosen` of the trace stays empty: Search has not ranked the candidates yet.
 
     Args:
@@ -96,9 +98,9 @@ def hit_links(
     behind = chunks_behind(graph)
     referred = referred_places(graph)
 
-    # Follow the links of the first hits; a chunk already seen is no new candidate.
+    # Follow the links of the first hits; a chunk among them or already seen is no new candidate.
     looked_at = tuple(hit_ids[:top_k])
-    seen = set(hit_ids)
+    seen = set(looked_at)
     links: list[Link] = []
     for hit in looked_at:
         if hit not in section_of:
