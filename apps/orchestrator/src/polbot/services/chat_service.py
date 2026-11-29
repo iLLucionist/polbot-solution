@@ -3,14 +3,18 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from contextlib import aclosing
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from polbot.audit.sink import AuditSink
 from polbot.auth.access import AccessDenied, AuthorizationService
 from polbot.auth.principal import Principal
+from polbot.conversation.session import Turn, has_expired, session_after_turn, turn_to_keep
+from polbot.conversation.store import ConversationStore
 from polbot.generation.follow_up import answer_text, follow_up_questions, visible_text
 from polbot.generation.generator import GenerationEnd, GenerationError, Generator, Prompt
 from polbot.generation.grounded_prompt import build_prompt
+from polbot.generation.rewrite import check_rewritten_question, rewrite_question
+from polbot.generation.rewrite_prompt import build_rewrite_prompt
 from polbot.generation.sentinel import check_sentinel
 from polbot.models.chat import Citation
 from polbot.retrieval.retriever import Hit, Retriever
@@ -18,7 +22,7 @@ from polbot.retrieval.selection import select_hits
 from polbot.retrieval.source_link import SourceLinkProvider
 from polbot.services.citations import check_citations
 from polbot.services.failure import failure_reason, log_failure
-from polbot.services.final_answer import final_answer
+from polbot.services.final_answer import final_answer, with_new_conversation_line
 from polbot.services.input_check import check_input
 from polbot.services.outcome import ANSWERED, TurnOutcome, decide_generation_outcome, outcome_for
 from polbot.services.response_channel import DeliveryError, FinalAnswer, ResponseChannel
@@ -50,6 +54,8 @@ class ChatService:
         authorization: AuthorizationService,
         retriever: Retriever,
         generator: Generator,
+        rewriter: Generator,
+        conversations: ConversationStore | None,
         source_links: SourceLinkProvider,
         audit: AuditSink,
         now: Callable[[], datetime],
@@ -57,12 +63,16 @@ class ChatService:
     ) -> None:
         """Keep the settings, the ports, the clock and the ID generator.
 
+        `rewriter` is the rewrite call, which asks for its JSON format (design §5.5).
+        `conversations` is None with `conversationState: "off"`: then no turn has a session.
         `now` returns the current time with a time zone; `new_id` a new unique ID on every call.
         """
         self.settings = settings
         self.authorization = authorization
         self.retriever = retriever
         self.generator = generator
+        self.rewriter = rewriter
+        self.conversations = conversations
         self.source_links = source_links
         self.audit = audit
         self.now = now
@@ -82,7 +92,7 @@ class ChatService:
         A task that is cancelled from outside falls outside this: the channel adapter waits
         for running turns at shutdown (design §6, keuze 10).
 
-        Without a `conversation_id` of the channel the turn gets a new one.
+        Without a `conversation_id` of the channel the turn gets a new one, and no session.
         """
         # Start the record of this turn (design §5.2 step 2).
         turn = TurnRecord(
@@ -94,35 +104,34 @@ class ChatService:
             question=question,
         )
 
+        # A session needs the conversation of the channel: an ID made here is never asked
+        # under again, so a session under it would only fill memory.
+        conversations = self.conversations if conversation_id else None
+
         # Run the steps under the time limit. Any error becomes an outcome, a fault of our
         # own included: the turn must still close.
         citations: tuple[Citation, ...] = ()
         deadline = asyncio.timeout(self.settings.turn_timeout_seconds)
         try:
             async with deadline:
-                outcome, citations = await self._run_steps(turn, channel)
+                outcome, citations = await self._run_steps(turn, channel, conversations)
         except Exception as error:
             outcome = outcome_for(failure_reason(error, deadline.expired()))
             log_failure(turn.turn_id, outcome.reason, error)
 
         # Send the one final message. It is outside the time limit of the steps and has
         # a limit of its own, so a channel that hangs cannot hold the conversation.
-        follow_ups = follow_up_questions(
-            turn.answer,
-            self.settings.max_follow_up_questions,
-            self.settings.max_follow_up_question_chars,
-        )
-        final = final_answer(
-            outcome, citations, follow_ups, turn.streamed, self.settings.user_texts
-        )
+        final = self._final(turn, outcome, citations)
         outcome = await self._deliver(turn, channel, final, outcome)
 
-        # Write the one audit event, after the answer went out (design §15.2).
+        # Write the one audit event, after the answer went out (design §15.2), then the
+        # session (design §5.2 step 11).
         await self.audit.write(audit_event(turn, outcome, self.now(), self.settings))
+        await self._keep_turn(turn, outcome, conversations)
         return turn.turn_id
 
     async def _run_steps(
-        self, turn: TurnRecord, channel: ResponseChannel
+        self, turn: TurnRecord, channel: ResponseChannel, conversations: ConversationStore | None
     ) -> tuple[TurnOutcome, tuple[Citation, ...]]:
         """Run steps 3 to 10 of design §5.2; return the outcome and the sources of an answer."""
         settings = self.settings
@@ -146,6 +155,15 @@ class ChatService:
             return outcome_for(refusal), ()
         await deliver_part(channel.send_status(settings.user_texts.status))
 
+        # With a session: read it, and rewrite a question that follows earlier turns (design
+        # §5.2 step 5). The steps after this work with the standalone question.
+        if conversations is not None:
+            await self._read_session(turn, conversations)
+        if turn.session_turns:
+            stopped = await self._rewrite(turn, turn.session_turns)
+            if stopped is not None:
+                return stopped, ()
+
         # Search with the entitlements; zero hits end the turn without a model call.
         hits = await self._search(turn)
         if not hits:
@@ -157,10 +175,43 @@ class ChatService:
             return outcome, ()
         return outcome, await self._cite(turn)
 
+    async def _read_session(self, turn: TurnRecord, conversations: ConversationStore) -> None:
+        """Read the session of this user in this conversation into the turn.
+
+        An expired session counts as none, and the turn remembers that it replaces one. Expiry
+        is judged at the time of the question (design §5.5).
+        """
+        session = await conversations.read(turn.conversation_id, turn.principal.object_id)
+        timeout = timedelta(minutes=self.settings.session_timeout_minutes)
+        turn.session_expired = session is not None and has_expired(session, turn.started, timeout)
+        turn.session_turns = () if session is None or turn.session_expired else session.turns
+
+    async def _rewrite(self, turn: TurnRecord, turns: tuple[Turn, ...]) -> TurnOutcome | None:
+        """Rewrite the question with the turns of its session; return an outcome that ends the turn.
+
+        None when the turn goes on with the rewritten question. The duration covers both calls
+        of a second try.
+
+        Raises:
+            GenerationError: When a call fails, or gives no JSON or no usable question.
+        """
+        started = self.now()
+        prompt = build_rewrite_prompt(self.settings.rewrite_prompt, turns, turn.question)
+        turn.rewrite = await rewrite_question(self.rewriter, prompt, turn.question)
+        turn.rewrite_ms = elapsed_ms(started, self.now())
+
+        # The content filter ends the turn as blocked; a call without a usable question
+        # counts as failed, like any failed step (design §5.5).
+        status = turn.rewrite.end.status
+        if status in ("content_filter_input", "content_filter_output"):
+            return outcome_for(status)
+        check_rewritten_question(turn.rewrite, self.settings.max_question_chars)
+        return None
+
     async def _search(self, turn: TurnRecord) -> tuple[Hit, ...]:
         """Search with the turn's entitlements and keep the hits that go to the model."""
         started = self.now()
-        candidates = await self.retriever.search(turn.question, turn.entitlements)
+        candidates = await self.retriever.search(turn.standalone_question, turn.entitlements)
         turn.hits = select_hits(
             candidates, self.settings.top_k, self.settings.max_chunks_per_source
         )
@@ -170,7 +221,7 @@ class ChatService:
     async def _generate(self, turn: TurnRecord, channel: ResponseChannel) -> TurnOutcome:
         """Ask the model, stream its answer and decide the outcome (design §5.2 steps 8 to 10)."""
         # Give the model the hits as numbered fragments and stream what it answers.
-        prompt = build_prompt(self.settings.grounded_prompt, turn.question, turn.hits)
+        prompt = build_prompt(self.settings.grounded_prompt, turn.standalone_question, turn.hits)
         end = await self._stream_answer(turn, channel, prompt)
 
         # Only a completed answer that is no sentinel has citations to check (design §5.3).
@@ -250,6 +301,39 @@ class ChatService:
                 )
             )
         return tuple(citations)
+
+    def _final(
+        self, turn: TurnRecord, outcome: TurnOutcome, citations: tuple[Citation, ...]
+    ) -> FinalAnswer:
+        """Return the closing message, with the line about a new conversation when it is due.
+
+        It is due when the turn began a new session after an expired one (design §5.5).
+        """
+        settings = self.settings
+        follow_ups = follow_up_questions(
+            turn.answer, settings.max_follow_up_questions, settings.max_follow_up_question_chars
+        )
+        final = final_answer(outcome, citations, follow_ups, turn.streamed, settings.user_texts)
+        if turn.session_expired:
+            return with_new_conversation_line(final, settings.user_texts.new_conversation)
+        return final
+
+    async def _keep_turn(
+        self, turn: TurnRecord, outcome: TurnOutcome, conversations: ConversationStore | None
+    ) -> None:
+        """Write the session back after the turn (design §5.2 step 11).
+
+        Only a turn whose session was read writes: one that passed the access check and the
+        input check. It moves the time of the session to that of the question, and adds itself
+        when its outcome is kept, with the standalone question and the answer as shown.
+        """
+        if conversations is None or turn.session_turns is None:
+            return
+        kept = turn_to_keep(outcome.outcome, turn.standalone_question, answer_text(turn.answer))
+        session = session_after_turn(
+            turn.session_turns, kept, turn.started, self.settings.conversation_state_turns
+        )
+        await conversations.write(turn.conversation_id, turn.principal.object_id, session)
 
     async def _deliver(
         self, turn: TurnRecord, channel: ResponseChannel, final: FinalAnswer, outcome: TurnOutcome

@@ -53,19 +53,32 @@ class RewriteFormatError(GenerationError):
     """The rewrite call completed, but its text is not the JSON of `REWRITE_FORMAT`."""
 
 
+class RewriteUnusableError(GenerationError):
+    """The rewrite step gave no question to go on with: none, or one too long (design §5.5)."""
+
+
 @dataclass(frozen=True)
 class Rewrite:
-    """What the rewrite call gave: the question to use, what the model wrote, and the end.
+    """What the rewrite step gave: the question to use, what the model wrote, and each end.
 
-    `question` is empty and `output` None when the call did not complete. Whether the
-    question is usable (empty, too long) is decided by the caller. `attempts` is 2 when the
-    first call needed a second try (`needs_second_try`); `end` is that of the last call.
+    `question` is empty and `output` None when the last call did not complete;
+    `check_rewritten_question` decides whether the question is usable. `ends` holds the end
+    of every call in order: two when the first call needed a second try (`needs_second_try`).
     """
 
     question: str
     output: RewriteOutput | None
-    end: GenerationEnd
-    attempts: int = 1
+    ends: tuple[GenerationEnd, ...]
+
+    @property
+    def end(self) -> GenerationEnd:
+        """Return the end of the last call: it decides how the step ended."""
+        return self.ends[-1]
+
+    @property
+    def attempts(self) -> int:
+        """Return the number of calls the step made."""
+        return len(self.ends)
 
 
 def parse_rewrite_output(text: str) -> RewriteOutput:
@@ -159,17 +172,18 @@ async def rewrite_once(generator: Generator, prompt: Prompt, question: str) -> R
     # A call that did not complete (filter, output limit) has no usable JSON.
     text, end = await read_text(generator, prompt)
     if end.status != "completed":
-        return Rewrite(question="", output=None, end=end)
+        return Rewrite(question="", output=None, ends=(end,))
 
     output = parse_rewrite_output(text)
-    return Rewrite(question=chosen_question(question, output), output=output, end=end)
+    return Rewrite(question=chosen_question(question, output), output=output, ends=(end,))
 
 
 async def rewrite_question(generator: Generator, prompt: Prompt, question: str) -> Rewrite:
     """Make the rewrite call, and once more when the first answer needs a second try.
 
     `generator` must ask for `REWRITE_FORMAT`; `prompt` holds the turns and `question`. The
-    second answer is used as it is, also when it copies again: the caller judges it.
+    second answer is used as it is, also when it copies again; the result keeps the end of
+    both calls. Whether the question is usable is decided by `check_rewritten_question`.
 
     Raises:
         GenerationError: When a call fails or a stream stops without its end event.
@@ -179,4 +193,16 @@ async def rewrite_question(generator: Generator, prompt: Prompt, question: str) 
     if first.output is None or not needs_second_try(question, first.output):
         return first
     second = await rewrite_once(generator, prompt, question)
-    return replace(second, attempts=2)
+    return replace(second, ends=(*first.ends, *second.ends))
+
+
+def check_rewritten_question(rewrite: Rewrite, max_question_chars: int) -> None:
+    """Raise `RewriteUnusableError` when the question is empty or longer than `max_question_chars`.
+
+    Empty is also the question of a call that did not complete; the caller has handled the
+    content filter before (design §5.5).
+    """
+    if not rewrite.question:
+        raise RewriteUnusableError("the rewrite step gave no question")
+    if len(rewrite.question) > max_question_chars:
+        raise RewriteUnusableError("the rewritten question is longer than maxQuestionChars")

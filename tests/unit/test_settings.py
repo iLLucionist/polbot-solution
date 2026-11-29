@@ -315,6 +315,14 @@ def test_settings_read_the_conversation_session_from_application_yaml(
     assert settings.conversation_state_turns == 6
 
 
+def test_settings_read_the_line_about_a_new_conversation(
+    make_settings: Callable[..., Settings],
+) -> None:
+    line = make_settings().user_texts.new_conversation
+
+    assert line == "Dit is een nieuw gesprek: je eerdere vragen tellen niet meer mee."
+
+
 def test_conversation_state_memory_is_accepted(make_settings: Callable[..., Settings]) -> None:
     settings = make_settings(conversation_state="memory")
 

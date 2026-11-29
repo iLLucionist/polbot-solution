@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from polbot.generation.follow_up import answer_text
 from polbot_contracts.outcome import Outcome
 
 
@@ -47,15 +46,16 @@ def session_after_turn(
     return Session(turns=kept[-max_turns:], last_turn_at=now)
 
 
-def turn_to_keep(outcome: Outcome, question: str, model_text: str) -> Turn | None:
+def turn_to_keep(outcome: Outcome, question: str, answer: str) -> Turn | None:
     """Return the turn the session keeps for this outcome, or None when it keeps none.
 
-    `answered` keeps the answer text without the block of follow-up questions;
+    `answer` is the answer text as the user saw it: the caller has removed the block of
+    follow-up questions, and the footer is never part of it. `answered` keeps that answer;
     `insufficient_information` keeps no answer; a refused or failed turn says nothing about
-    what the conversation is about (design §5.5). The footer is never part of the model text.
+    what the conversation is about (design §5.5).
     """
     if outcome == "answered":
-        return Turn(question=question, answer=answer_text(model_text))
+        return Turn(question=question, answer=answer)
     if outcome == "insufficient_information":
         return Turn(question=question, answer=None)
     return None

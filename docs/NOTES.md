@@ -59,6 +59,10 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   een verwachte bron in de top-k, voor de herschreven vraag, de vervolgvraag zoals gesteld en de opgeschreven vraag.
   Eén lijst: `uv run pytest -m integration -k "rewrite and test_pairs"`. Per lijst schrijft hij de velden van het
   model, de duur, de tokens en de zoekuitkomst naar `.local/rewrite-runs/<tijd>-<lijst>.json`.
+  Sinds C08 eenheid C ook `tests/integration/test_conversation.py`: de vraagparen door `/v1/chat` van de app, in het
+  testproces, met `CONVERSATION_STATE=memory` en één `conversation_id` per paar; ongeveer zestig modelaanroepen.
+  `uv run pytest -m integration tests/integration/test_conversation.py`. Per lijst schrijft hij iedere beurt (vraag,
+  herschreven vraag, tijden, outcome, antwoord, bronnen) naar `.local/conversation-runs/<tijd>-<lijst>.json`.
 - De herschrijfaanroep (sinds C08 eenheid A; design §5.5): `rewriteReasoningEffort` in `config/application.yaml`; de
   deployment is `rewriteDeploymentName` per omgeving en zonder die waarde `chatDeploymentName`. `rewriteModel` leest
   nog niemand. De uitvoergrens is `maxOutputTokens`. Het model antwoordt in JSON (Structured Outputs); is de vraag
@@ -66,8 +70,11 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 - De gesprekssessie (sinds C08 eenheid B; design §5.5): `conversationState` (`"off"` of `memory`, met aanhalingstekens
   zoals `httpChatMode`; startwaarde `"off"`), `sessionTimeoutMinutes` (15) en `conversationStateTurns` (6) in
   `config/application.yaml`. Een andere waarde van `conversationState` laat de start mislukken. Lokaal aanzetten zonder
-  het bestand te wijzigen: `CONVERSATION_STATE=memory`. Tot eenheid C leest `ChatService` de sessie nog niet: de
-  schakelaar verandert dan nog niets.
+  het bestand te wijzigen: `CONVERSATION_STATE=memory`. Sinds eenheid C leest `ChatService` de sessie na de
+  statusupdate, herschrijft een vraag als de sessie al beurten heeft, en schrijft de sessie na de auditregel terug;
+  alleen als het verzoek een `conversation_id` van het kanaal heeft (bij `/v1/chat`: het veld `conversation_id`).
+  Is de sessie verlopen, dan staat `userTexts.newConversation` boven de voetregel of de melding. Met `"off"` maakt
+  `main.py` geen store en verandert er niets aan een beurt.
 - Bicep: `az bicep build --file infra/foundation.bicep` en `az bicep lint --file infra/foundation.bicep`, net zo voor
   `infra/app.bicep` en de modules; de linterregels staan in `infra/bicepconfig.json`. Een parameterbestand:
   `IMAGE_TAG=<tag> az bicep build-params --file infra/environments/sandbox.app.bicepparam --stdout`.
@@ -109,6 +116,9 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   dev-stand te starten. Zonder `http` in `ALLOWED_CHANNELS` geeft iedere vraag `blocked` met `unsupported_scope`.
 - De auditregels van de lokale app staan in `.local/audit.jsonl`, één JSON-regel per turn (niet in Git; met vraag en antwoord).
   Bekijken: `tail -n 1 .local/audit.jsonl | python3 -m json.tool`. Een mislukte schrijfactie logt `audit_write_failed`.
+  Sinds de commit van C08 eenheid C hebben de regels `schema_version` 2, met `rewritten_question`, `rewrite_tokens`,
+  `rewrite_calls`, `timings.rewrite_ms` en `versions.rewrite_prompt`; regels van daarvoor hebben versie 1 zonder die
+  velden, en het model van `packages/contracts` leest ze niet meer.
 - In een Container App schrijft de app de auditregels naar Blob (sinds C06 eenheid A; design §15.3): container `audit` van
   `stpolbotpocneu01`, één Append Blob per dag (UTC) en replica, `core/<yyyy>/<mm>/<dd>/<replica>.jsonl`. De replicanaam zet
   Container Apps zelf (`CONTAINER_APP_REPLICA_NAME`); zonder die variabele weigert de app in Azure te starten. Je eigen

@@ -22,7 +22,8 @@ def answered_event(**overrides: Any) -> AuditEvent:
         "turn_id": "turn-1",
         "channel": "teams_personal",
         "user_ref": "00000000-0000-0000-0000-00000000000c",
-        "question": "Hoe lang duurt de proeftijd?",
+        "question": "En bij een vast contract?",
+        "rewritten_question": "Hoe lang duurt de proeftijd bij een vast contract?",
         "answer": "De proeftijd duurt twee maanden [1].",
         "outcome": "answered",
         "outcome_reason": None,
@@ -36,12 +37,14 @@ def answered_event(**overrides: Any) -> AuditEvent:
         "versions": Versions(
             image="662b1b8",
             prompt="grounded-v1",
+            rewrite_prompt="rewrite-v1",
             model_deployment="chat-made-up",
             index_name="made-up-index",
             corpus_commit="abc1234",
         ),
         "timings": Timings(
             authorization_ms=1,
+            rewrite_ms=1000,
             retrieval_ms=300,
             first_token_ms=2500,
             generation_ms=6000,
@@ -49,6 +52,8 @@ def answered_event(**overrides: Any) -> AuditEvent:
             total_ms=6600,
         ),
         "tokens": TokenCounts(input_tokens=3000, output_tokens=400, reasoning_tokens=150),
+        "rewrite_tokens": TokenCounts(input_tokens=1600, output_tokens=120, reasoning_tokens=60),
+        "rewrite_calls": 1,
     }
     return AuditEvent(**(values | overrides))
 
@@ -65,7 +70,14 @@ def test_audit_event_round_trips_as_one_json_line() -> None:
 def test_audit_event_carries_schema_version_type_and_user_ref_type() -> None:
     event = answered_event()
 
-    assert (event.schema_version, event.event_type, event.user_ref_type) == (1, "turn", "object_id")
+    assert (event.schema_version, event.event_type, event.user_ref_type) == (2, "turn", "object_id")
+
+
+def test_audit_event_refuses_a_line_of_schema_version_1() -> None:
+    line = answered_event().model_dump_json().replace('"schema_version":2', '"schema_version":1')
+
+    with pytest.raises(ValidationError, match="schema_version"):
+        AuditEvent.model_validate_json(line)
 
 
 def test_audit_event_refuses_unknown_field() -> None:
@@ -95,3 +107,16 @@ def test_audit_event_without_model_call_has_no_tokens_or_citations() -> None:
     )
 
     assert (event.tokens, event.citations) == (None, None)
+
+
+def test_audit_event_without_rewrite_has_no_rewrite_cost() -> None:
+    event = answered_event(
+        question="Hoe lang duurt de proeftijd?",
+        rewritten_question="",
+        rewrite_tokens=None,
+        rewrite_calls=None,
+        timings=answered_event().timings.model_copy(update={"rewrite_ms": None}),
+    )
+
+    assert (event.rewritten_question, event.rewrite_tokens, event.rewrite_calls) == ("", None, None)
+    assert event.timings.rewrite_ms is None

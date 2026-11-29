@@ -13,8 +13,11 @@ from polbot.generation.generator import (
 from polbot.generation.rewrite import (
     REWRITE_FORMAT,
     REWRITE_SCHEMA,
+    Rewrite,
     RewriteFormatError,
     RewriteOutput,
+    RewriteUnusableError,
+    check_rewritten_question,
     chosen_question,
     is_copied,
     misses_subject,
@@ -172,6 +175,14 @@ def test_second_copy_is_returned_without_a_third_call() -> None:
     assert (rewrite.question, rewrite.attempts, generator.calls) == (QUESTION, 2, 2)
 
 
+def test_second_try_keeps_the_end_of_both_calls() -> None:
+    generator = ScriptedGenerator((output_json(True, QUESTION), output_json(True, QUESTION)), END)
+
+    rewrite = asyncio.run(rewrite_question(generator, PROMPT, QUESTION))
+
+    assert (rewrite.ends, rewrite.end) == ((END, END), END)
+
+
 def test_rewrite_that_is_no_copy_makes_one_call() -> None:
     generator = ScriptedGenerator((output_json(True, "Hoeveel vakantie-uren bij deeltijd?"),), END)
 
@@ -232,3 +243,23 @@ def test_rewrite_that_misses_its_subject_is_made_once_more() -> None:
         "Hoe lang is de proeftijd bij een vast contract?",
         2,
     )
+
+
+def test_empty_rewritten_question_is_unusable() -> None:
+    rewrite = Rewrite(question="", output=None, ends=(END,))
+
+    with pytest.raises(RewriteUnusableError):
+        check_rewritten_question(rewrite, 500)
+
+
+def test_rewritten_question_longer_than_the_limit_is_unusable() -> None:
+    rewrite = Rewrite(question="x" * 501, output=output(True, "x" * 501), ends=(END,))
+
+    with pytest.raises(RewriteUnusableError):
+        check_rewritten_question(rewrite, 500)
+
+
+def test_rewritten_question_of_exactly_the_limit_is_usable() -> None:
+    rewrite = Rewrite(question="x" * 500, output=output(True, "x" * 500), ends=(END,))
+
+    check_rewritten_question(rewrite, 500)

@@ -48,6 +48,7 @@ class UserTexts(BaseModel):
     unauthorized: str = Field(min_length=1)
     error: str = Field(min_length=1)
     error_output_limit: str = Field(min_length=1)
+    new_conversation: str = Field(min_length=1)
 
 
 class Settings(BaseSettings):

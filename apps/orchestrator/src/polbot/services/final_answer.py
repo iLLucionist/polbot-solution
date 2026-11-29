@@ -1,5 +1,7 @@
 """The closing message of a turn: its text, sources, follow-up questions and how it is shown."""
 
+from dataclasses import replace
+
 from polbot.models.chat import Citation
 from polbot.services.outcome import TurnOutcome, notice_for
 from polbot.services.response_channel import FinalAnswer
@@ -47,3 +49,11 @@ def final_answer(
         outcome_reason=outcome.reason,
         replaces_streamed_text=streamed,
     )
+
+
+def with_new_conversation_line(final: FinalAnswer, line: str) -> FinalAnswer:
+    """Return the closing message with the line about a new conversation above its text.
+
+    The text is the footer or the notice of the outcome (design §5.5); nothing else changes.
+    """
+    return replace(final, text=f"{line}\n\n{final.text}")

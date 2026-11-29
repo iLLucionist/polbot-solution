@@ -106,6 +106,7 @@ def test_answered_turn_writes_the_complete_audit_event(make_settings: MakeSettin
         channel="teams_personal",
         user_ref=PRINCIPAL.object_id,
         question=QUESTION,
+        rewritten_question="",
         answer=ANSWER,
         outcome="answered",
         outcome_reason=None,
@@ -120,6 +121,7 @@ def test_answered_turn_writes_the_complete_audit_event(make_settings: MakeSettin
         versions=Versions(
             image=None,
             prompt=prompt_version(settings.grounded_prompt),
+            rewrite_prompt=prompt_version(settings.rewrite_prompt),
             model_deployment="chat-made-up",
             index_name="made-up-index",
             corpus_commit="abc1234",
@@ -127,6 +129,7 @@ def test_answered_turn_writes_the_complete_audit_event(make_settings: MakeSettin
         # The fake clock moves 100 ms with every reading; the generation holds two readings.
         timings=Timings(
             authorization_ms=100,
+            rewrite_ms=None,
             retrieval_ms=100,
             first_token_ms=100,
             generation_ms=200,
@@ -134,6 +137,8 @@ def test_answered_turn_writes_the_complete_audit_event(make_settings: MakeSettin
             total_ms=1000,
         ),
         tokens=TOKENS,
+        rewrite_tokens=None,
+        rewrite_calls=None,
     )
 
 

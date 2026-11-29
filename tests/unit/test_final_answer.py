@@ -1,7 +1,8 @@
 from collections.abc import Callable
+from dataclasses import replace
 
 from polbot.models.chat import Citation
-from polbot.services.final_answer import final_answer
+from polbot.services.final_answer import final_answer, with_new_conversation_line
 from polbot.services.outcome import ANSWERED, outcome_for
 from polbot.services.response_channel import FinalAnswer
 from polbot.settings import Settings
@@ -81,3 +82,25 @@ def test_notice_carries_no_follow_up_questions(make_settings: Callable[..., Sett
     )
 
     assert final.follow_up_questions == ()
+
+
+def test_line_about_a_new_conversation_stands_above_the_footer(
+    make_settings: Callable[..., Settings],
+) -> None:
+    texts = make_settings().user_texts
+    final = final_answer(ANSWERED, (CITATION,), FOLLOW_UPS, streamed=True, texts=texts)
+
+    with_line = with_new_conversation_line(final, texts.new_conversation)
+
+    assert with_line.text == f"{texts.new_conversation}\n\n{texts.footer}"
+
+
+def test_line_about_a_new_conversation_changes_nothing_else(
+    make_settings: Callable[..., Settings],
+) -> None:
+    texts = make_settings().user_texts
+    final = final_answer(ANSWERED, (CITATION,), FOLLOW_UPS, streamed=True, texts=texts)
+
+    with_line = with_new_conversation_line(final, texts.new_conversation)
+
+    assert replace(with_line, text=final.text) == final

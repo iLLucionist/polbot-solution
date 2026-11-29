@@ -1,6 +1,7 @@
 """Test set-up of one turn: a `ChatService` on the fakes, with a ticking clock and counted IDs."""
 
 import asyncio
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -15,6 +16,7 @@ from tests.fakes.source_link_provider import FakeSourceLinkProvider
 
 from polbot.auth.access import AccessGranted
 from polbot.auth.principal import Principal
+from polbot.conversation.store import ConversationStore
 from polbot.generation.generator import EndStatus, GenerationEnd, GenerationEvent, TextDelta
 from polbot.retrieval.retriever import Hit
 from polbot.services.chat_service import ChatService
@@ -74,6 +76,24 @@ ANSWER = "De proeftijd duurt twee maanden [1]."
 ANSWER_CALL = model_call("De proeftijd duurt ", "twee maanden [1].")
 
 
+def rewrite_call(
+    question: str, refers: bool = True, subject: str = ""
+) -> tuple[GenerationEvent, ...]:
+    """Return the events of a rewrite call with `question` as its standalone question."""
+    text = json.dumps(
+        {
+            "refers_to_conversation": refers,
+            "subject": subject,
+            "user_facts": [],
+            "standalone_question": question,
+        }
+    )
+    return model_call(text)
+
+
+REWRITTEN = "Hoe lang duurt de proeftijd bij een vast contract?"
+
+
 @dataclass
 class Fakes:
     """The fake ports of one turn; by default they give an answered turn."""
@@ -83,6 +103,8 @@ class Fakes:
     )
     retriever: FakeRetriever = field(default_factory=lambda: FakeRetriever(hits=HITS))
     generator: FakeGenerator = field(default_factory=lambda: FakeGenerator(ANSWER_CALL))
+    rewriter: FakeGenerator = field(default_factory=lambda: FakeGenerator(rewrite_call(REWRITTEN)))
+    conversations: ConversationStore | None = None
     source_links: FakeSourceLinkProvider = field(default_factory=FakeSourceLinkProvider)
     audit: FakeAuditSink = field(default_factory=FakeAuditSink)
     channel: FakeResponseChannel = field(default_factory=FakeResponseChannel)
@@ -107,8 +129,10 @@ def make_service(settings: Settings, fakes: Fakes) -> ChatService:
         fakes.authorization,
         fakes.retriever,
         fakes.generator,
-        fakes.source_links,
-        fakes.audit,
+        rewriter=fakes.rewriter,
+        conversations=fakes.conversations,
+        source_links=fakes.source_links,
+        audit=fakes.audit,
         now=ticking_clock(),
         new_id=counted_ids(),
     )

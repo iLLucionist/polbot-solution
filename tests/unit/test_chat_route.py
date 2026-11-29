@@ -31,8 +31,10 @@ def ask(settings: Settings, fakes: Fakes, body: dict[str, Any]) -> tuple[int, di
         fakes.authorization,
         fakes.retriever,
         fakes.generator,
-        fakes.source_links,
-        fakes.audit,
+        rewriter=fakes.rewriter,
+        conversations=fakes.conversations,
+        source_links=fakes.source_links,
+        audit=fakes.audit,
         now=ticking_clock(),
         new_id=counted_ids(),
     )

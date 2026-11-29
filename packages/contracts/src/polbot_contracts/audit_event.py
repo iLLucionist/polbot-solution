@@ -34,12 +34,13 @@ class CitationCounts(BaseModel):
 
 
 class Versions(BaseModel):
-    """What produced the answer: image, prompt, model deployment, index and corpus."""
+    """What produced the answer: image, prompts, model deployment, index and corpus."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     image: str | None = Field(description="Image tag, the commit (design §12.4); None locally.")
     prompt: str
+    rewrite_prompt: str = Field(description="Version of the rewrite instruction (design §5.5).")
     model_deployment: str
     index_name: str
     corpus_commit: str | None = Field(description="Corpus commit of the hits; None without hits.")
@@ -51,6 +52,7 @@ class Timings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     authorization_ms: int | None
+    rewrite_ms: int | None = Field(description="The rewrite step, both calls of a second try.")
     retrieval_ms: int | None
     first_token_ms: int | None = Field(description="From the model call to its first token.")
     generation_ms: int | None
@@ -59,7 +61,7 @@ class Timings(BaseModel):
 
 
 class TokenCounts(BaseModel):
-    """Tokens the chat model reported for one call."""
+    """Tokens the chat model reported for one call, or added up for the calls of one step."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -69,16 +71,18 @@ class TokenCounts(BaseModel):
 
 
 class AuditEvent(BaseModel):
-    """One turn as the audit trail records it; the schema is final in M0-kern.
+    """One turn as the audit trail records it.
 
-    M0-kern records the Entra object ID as user reference; M0-afronding changes
-    `user_ref_type` to `pseudonym` and keeps the format (design §15.3).
+    Every change of the fields raises `schema_version`: version 2 adds the fields of the
+    rewrite step (design §5.5). M0-kern records the Entra object ID as user reference;
+    M0-afronding changes `user_ref_type` to `pseudonym` and raises the version again
+    (design §15.3).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     # What this line is.
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     event_type: Literal["turn"] = "turn"
     timestamp: AwareDatetime
 
@@ -92,6 +96,9 @@ class AuditEvent(BaseModel):
 
     # What was asked and answered, and how the turn ended.
     question: str
+    rewritten_question: str = Field(
+        description="The question the rewrite step gave; empty when it gave none or did not run."
+    )
     answer: str = Field(description="Text the model produced; empty when no model was called.")
     outcome: Outcome
     outcome_reason: OutcomeReason | None = Field(description="None only for answered.")
@@ -107,3 +114,9 @@ class AuditEvent(BaseModel):
     versions: Versions
     timings: Timings
     tokens: TokenCounts | None = Field(description="None when no model was called.")
+    rewrite_tokens: TokenCounts | None = Field(
+        description="Sum over the calls of the rewrite step; None when it did not run."
+    )
+    rewrite_calls: int | None = Field(
+        ge=1, description="1, or 2 after a second try; None when the rewrite step did not run."
+    )

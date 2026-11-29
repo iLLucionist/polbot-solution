@@ -4,13 +4,15 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from polbot.auth.principal import Principal
+from polbot.conversation.session import Turn
 from polbot.generation.generator import GenerationEnd
 from polbot.generation.grounded_prompt import prompt_version
+from polbot.generation.rewrite import Rewrite
 from polbot.retrieval.retriever import Hit
 from polbot.services.citations import CitationCheck
 from polbot.services.outcome import TurnOutcome
 from polbot.settings import Settings
-from polbot_contracts.audit_event import AuditEvent, AuditSource, Timings, Versions
+from polbot_contracts.audit_event import AuditEvent, AuditSource, Timings, TokenCounts, Versions
 
 
 @dataclass
@@ -44,8 +46,17 @@ class TurnRecord:
     citation_check: CitationCheck | None = None
     channel_message_id: str | None = None
 
+    # The session (design §5.5): `session_turns` is None until the session is read, which
+    # no turn without a store or that failed the checks does; empty for a new or expired
+    # session. `session_expired` says the turn began a new session after an expired one.
+    # `rewrite` is what the rewrite step gave; None when it did not run or raised.
+    session_turns: tuple[Turn, ...] | None = None
+    session_expired: bool = False
+    rewrite: Rewrite | None = None
+
     # How long each finished step took, in milliseconds.
     authorization_ms: int | None = None
+    rewrite_ms: int | None = None
     retrieval_ms: int | None = None
     first_token_ms: int | None = None
     generation_ms: int | None = None
@@ -55,6 +66,11 @@ class TurnRecord:
     def cited(self) -> tuple[int, ...]:
         """Return the valid citation numbers of the answer; empty when no citation check ran."""
         return self.citation_check.valid if self.citation_check else ()
+
+    @property
+    def standalone_question(self) -> str:
+        """Return the question that search and the model get: the rewritten one, else as asked."""
+        return self.rewrite.question if self.rewrite else self.question
 
 
 def elapsed_ms(start: datetime, end: datetime) -> int:
@@ -76,6 +92,34 @@ def audit_sources(hits: tuple[Hit, ...], cited: tuple[int, ...]) -> tuple[AuditS
     )
 
 
+def rewrite_tokens(rewrite: Rewrite | None) -> TokenCounts | None:
+    """Return the tokens of the rewrite step, added up over its calls; None when none was reported.
+
+    The reasoning tokens are the sum of what the calls reported; None when none reported them.
+    """
+    reported = [end.tokens for end in rewrite.ends if end.tokens] if rewrite else []
+    if not reported:
+        return None
+    reasoning = [
+        tokens.reasoning_tokens for tokens in reported if tokens.reasoning_tokens is not None
+    ]
+    return TokenCounts(
+        input_tokens=sum(tokens.input_tokens for tokens in reported),
+        output_tokens=sum(tokens.output_tokens for tokens in reported),
+        reasoning_tokens=sum(reasoning) if reasoning else None,
+    )
+
+
+def filter_category(turn: TurnRecord) -> str | None:
+    """Return the content filter category that stopped a call of this turn; None when none did.
+
+    The answer call comes after the rewrite step, so its end counts when there is one.
+    """
+    if turn.end is not None:
+        return turn.end.content_filter_category
+    return turn.rewrite.end.content_filter_category if turn.rewrite else None
+
+
 def versions(turn: TurnRecord, settings: Settings) -> Versions:
     """Return what produced the answer; the corpus commit is the one of the first hit.
 
@@ -84,6 +128,7 @@ def versions(turn: TurnRecord, settings: Settings) -> Versions:
     return Versions(
         image=settings.image_tag,
         prompt=prompt_version(settings.grounded_prompt),
+        rewrite_prompt=prompt_version(settings.rewrite_prompt),
         model_deployment=settings.chat_deployment_name,
         index_name=settings.search_index_name,
         corpus_commit=turn.hits[0].chunk.corpus_commit if turn.hits else None,
@@ -94,6 +139,7 @@ def timings(turn: TurnRecord, ended: datetime) -> Timings:
     """Return the time per finished step, and the total from the start of the turn to `ended`."""
     return Timings(
         authorization_ms=turn.authorization_ms,
+        rewrite_ms=turn.rewrite_ms,
         retrieval_ms=turn.retrieval_ms,
         first_token_ms=turn.first_token_ms,
         generation_ms=turn.generation_ms,
@@ -108,7 +154,8 @@ def audit_event(
     """Return the audit event of a turn that ended with `outcome` at `ended`.
 
     The citation counts are there only when the citation check ran: for a completed answer
-    that is no sentinel.
+    that is no sentinel. The rewritten question is empty and the cost of the rewrite step
+    None when that step did not run or raised.
     """
     return AuditEvent(
         timestamp=turn.started,
@@ -118,10 +165,11 @@ def audit_event(
         channel=turn.principal.channel,
         user_ref=turn.principal.object_id,
         question=turn.question,
+        rewritten_question=turn.rewrite.question if turn.rewrite else "",
         answer=turn.answer,
         outcome=outcome.outcome,
         outcome_reason=outcome.reason,
-        content_filter_category=turn.end.content_filter_category if turn.end else None,
+        content_filter_category=filter_category(turn),
         channel_message_id=turn.channel_message_id,
         sources=audit_sources(turn.hits, turn.cited),
         entitlements=turn.entitlements,
@@ -129,4 +177,6 @@ def audit_event(
         versions=versions(turn, settings),
         timings=timings(turn, ended),
         tokens=turn.end.tokens if turn.end else None,
+        rewrite_tokens=rewrite_tokens(turn.rewrite),
+        rewrite_calls=turn.rewrite.attempts if turn.rewrite else None,
     )

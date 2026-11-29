@@ -114,3 +114,6 @@ userTexts:
   error: "Er ging iets mis bij het beantwoorden van je vraag. Probeer het later opnieuw."
   errorOutputLimit: >-
     Het antwoord werd te lang en is niet afgemaakt. Stel een kortere of meer gerichte vraag.
+  # Shown above the footer or the notice when a question starts a new session after an
+  # expired one (design §5.5). Only with conversationState memory.
+  newConversation: "Dit is een nieuw gesprek: je eerdere vragen tellen niet meer mee."

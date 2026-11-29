@@ -28,7 +28,10 @@ from polbot.channels.teams.guards import check_startup
 from polbot.channels.teams.response_channel import TeamsResponseChannel
 from polbot.channels.teams.seen_activities import REDELIVERY_WINDOW, SeenActivities
 from polbot.channels.teams.turns import wait_for_turns
+from polbot.conversation.memory_store import MemoryConversationStore
+from polbot.conversation.store import ConversationStore
 from polbot.generation.model_adapter import ResponsesGenerator
+from polbot.generation.rewrite import REWRITE_FORMAT
 from polbot.log_config import configure_logging
 from polbot.retrieval.blob_source_links import BlobSourceLinkProvider
 from polbot.retrieval.search_retriever import SearchRetriever, question_embedder
@@ -46,8 +49,22 @@ def new_id() -> str:
     return str(uuid4())
 
 
+def build_conversation_store(settings: Settings) -> ConversationStore | None:
+    """Return the store that `conversationState` names: none for "off", one in memory for memory.
+
+    The one place that decides whether turns have a session (design §5.5).
+    """
+    if settings.conversation_state == "off":
+        return None
+    return MemoryConversationStore()
+
+
 def build_chat_service(settings: Settings, clients: AzureClients, audit: AuditSink) -> ChatService:
-    """Build `ChatService` on the adapters of units E1 to E3, with the clock and UUIDs."""
+    """Build `ChatService` on the adapters of units E1 to E3, with the clock and UUIDs.
+
+    The rewrite call is a second model adapter with its own deployment, reasoning effort and
+    JSON format (design §5.5).
+    """
     embed = question_embedder(
         clients.model, settings.embedding_deployment_name, settings.embedding_dimensions
     )
@@ -63,6 +80,14 @@ def build_chat_service(settings: Settings, clients: AzureClients, audit: AuditSi
             settings.max_output_tokens,
             settings.reasoning_effort,
         ),
+        rewriter=ResponsesGenerator(
+            clients.model,
+            settings.rewrite_deployment,
+            settings.max_output_tokens,
+            settings.rewrite_reasoning_effort,
+            REWRITE_FORMAT,
+        ),
+        conversations=build_conversation_store(settings),
         source_links=BlobSourceLinkProvider(clients.storage, settings.source_link_ttl_hours, now),
         audit=audit,
         now=now,

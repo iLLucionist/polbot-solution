@@ -9,7 +9,6 @@ from polbot.conversation.session import (
     session_after_turn,
     turn_to_keep,
 )
-from polbot.generation.follow_up import FOLLOW_UP_MARKER
 from polbot_contracts.outcome import Outcome
 
 LAST_TURN = datetime(2026, 11, 29, 9, 30, tzinfo=UTC)
@@ -85,14 +84,6 @@ def test_the_oldest_turn_drops_at_the_limit() -> None:
 
 def test_answered_turn_is_kept_with_its_answer_text() -> None:
     turn = turn_to_keep("answered", QUESTION, "Naar rato van je uren [1].")
-
-    assert turn == Turn(QUESTION, "Naar rato van je uren [1].")
-
-
-def test_answered_turn_is_kept_without_the_follow_up_block() -> None:
-    model_text = f"Naar rato van je uren [1].\n\n{FOLLOW_UP_MARKER}\n- Hoe bereken ik dat?"
-
-    turn = turn_to_keep("answered", QUESTION, model_text)
 
     assert turn == Turn(QUESTION, "Naar rato van je uren [1].")
 
