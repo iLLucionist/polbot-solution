@@ -8,7 +8,13 @@ from datetime import datetime, timedelta
 from polbot.audit.sink import AuditSink
 from polbot.auth.access import AccessDenied, AuthorizationService
 from polbot.auth.principal import Principal
-from polbot.conversation.session import Turn, has_expired, session_after_turn, turn_to_keep
+from polbot.conversation.session import (
+    Turn,
+    has_expired,
+    session_after_turn,
+    turn_to_keep,
+    was_suggested,
+)
 from polbot.conversation.store import ConversationStore
 from polbot.generation.follow_up import answer_text, follow_up_questions, visible_text
 from polbot.generation.generator import GenerationEnd, GenerationError, Generator, Prompt
@@ -156,13 +162,15 @@ class ChatService:
         await deliver_part(channel.send_status(settings.user_texts.status))
 
         # With a session: read it, and rewrite a question that follows earlier turns (design
-        # §5.2 step 5). The steps after this work with the standalone question.
+        # §5.2 step 5). A question PolBot suggested itself is complete and goes on as asked.
+        # The steps after this work with the standalone question.
         if conversations is not None:
             await self._read_session(turn, conversations)
-        if turn.session_turns:
+        if turn.session_turns and not was_suggested(turn.question, turn.session_turns):
             stopped = await self._rewrite(turn, turn.session_turns)
             if stopped is not None:
                 return stopped, ()
+            await self._show_reading(turn, channel)
 
         # Search with the entitlements; zero hits end the turn without a model call.
         hits = await self._search(turn)
@@ -207,6 +215,19 @@ class ChatService:
             return outcome_for(status)
         check_rewritten_question(turn.rewrite, self.settings.max_question_chars)
         return None
+
+    async def _show_reading(self, turn: TurnRecord, channel: ResponseChannel) -> None:
+        """Send the line that says how the question was read, when it is not the question as asked.
+
+        The line is no answer text: it sets neither `streamed` nor `sent_chars`, so it never
+        makes the final message replace streamed text (design §5.5).
+
+        Raises:
+            DeliveryError: When the channel fails to deliver the line.
+        """
+        if turn.question_changed:
+            line = f"{self.settings.user_texts.question_as_read} {turn.standalone_question}\n\n"
+            await deliver_part(channel.send_delta(line))
 
     async def _search(self, turn: TurnRecord) -> tuple[Hit, ...]:
         """Search with the turn's entitlements and keep the hits that go to the model."""
@@ -325,13 +346,20 @@ class ChatService:
 
         Only a turn whose session was read writes: one that passed the access check and the
         input check. It moves the time of the session to that of the question, and adds itself
-        when its outcome is kept, with the standalone question and the answer as shown.
+        when its outcome is kept, with the standalone question, the answer as shown and the
+        follow-up questions that `_final` gave the channel.
         """
         if conversations is None or turn.session_turns is None:
             return
-        kept = turn_to_keep(outcome.outcome, turn.standalone_question, answer_text(turn.answer))
+        settings = self.settings
+        offered = follow_up_questions(
+            turn.answer, settings.max_follow_up_questions, settings.max_follow_up_question_chars
+        )
+        kept = turn_to_keep(
+            outcome.outcome, turn.standalone_question, answer_text(turn.answer), offered
+        )
         session = session_after_turn(
-            turn.session_turns, kept, turn.started, self.settings.conversation_state_turns
+            turn.session_turns, kept, turn.started, settings.conversation_state_turns
         )
         await conversations.write(turn.conversation_id, turn.principal.object_id, session)
 

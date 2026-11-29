@@ -6,8 +6,10 @@ from polbot.conversation.session import (
     Session,
     Turn,
     has_expired,
+    same_question,
     session_after_turn,
     turn_to_keep,
+    was_suggested,
 )
 from polbot_contracts.outcome import Outcome
 
@@ -17,6 +19,7 @@ SESSION = Session(
     turns=(Turn("Hoeveel vakantie-uren heb ik?", "Je hebt 144 uur [1]."),), last_turn_at=LAST_TURN
 )
 QUESTION = "Hoeveel vakantie-uren heb ik bij deeltijd?"
+SUGGESTED = ("Hoe bouw ik vakantie-uren op bij ziekte?", "Kan ik vakantie-uren verkopen?")
 
 
 def turns(count: int) -> tuple[Turn, ...]:
@@ -83,19 +86,57 @@ def test_the_oldest_turn_drops_at_the_limit() -> None:
 
 
 def test_answered_turn_is_kept_with_its_answer_text() -> None:
-    turn = turn_to_keep("answered", QUESTION, "Naar rato van je uren [1].")
+    turn = turn_to_keep("answered", QUESTION, "Naar rato van je uren [1].", ())
 
     assert turn == Turn(QUESTION, "Naar rato van je uren [1].")
 
 
+def test_answered_turn_keeps_its_follow_up_questions() -> None:
+    turn = turn_to_keep("answered", QUESTION, "Naar rato van je uren [1].", SUGGESTED)
+
+    assert turn == Turn(QUESTION, "Naar rato van je uren [1].", SUGGESTED)
+
+
 def test_insufficient_information_turn_is_kept_without_its_answer() -> None:
-    turn = turn_to_keep("insufficient_information", QUESTION, "GEEN_ANTWOORD")
+    turn = turn_to_keep("insufficient_information", QUESTION, "GEEN_ANTWOORD", ())
+
+    assert turn == Turn(QUESTION, None)
+
+
+def test_turn_without_answer_keeps_no_follow_up_questions() -> None:
+    turn = turn_to_keep("insufficient_information", QUESTION, "GEEN_ANTWOORD", SUGGESTED)
 
     assert turn == Turn(QUESTION, None)
 
 
 @pytest.mark.parametrize("outcome", ["unauthorized", "error", "blocked"])
 def test_turns_with_other_outcomes_are_not_kept(outcome: Outcome) -> None:
-    turn = turn_to_keep(outcome, QUESTION, "Een deel van een antwoord")
+    turn = turn_to_keep(outcome, QUESTION, "Een deel van een antwoord", SUGGESTED)
 
     assert turn is None
+
+
+def test_same_question_ignores_case_and_whitespace() -> None:
+    assert same_question("Kan ik  vakantie-uren verkopen?", " kan ik vakantie-uren\nVerkopen? ")
+
+
+def test_other_words_are_another_question() -> None:
+    assert not same_question("Kan ik vakantie-uren verkopen?", "Kan ik vakantie-uren kopen?")
+
+
+def test_suggested_follow_up_question_is_recognised() -> None:
+    kept = (Turn("Hoeveel vakantie-uren heb ik?", "144 uur [1].", SUGGESTED),)
+
+    assert was_suggested("kan ik vakantie-uren verkopen?", kept)
+
+
+def test_suggestion_of_an_older_turn_is_recognised() -> None:
+    kept = (Turn("Hoeveel vakantie-uren heb ik?", "144 uur [1].", SUGGESTED), *turns(2))
+
+    assert was_suggested("Hoe bouw ik vakantie-uren op bij ziekte?", kept)
+
+
+def test_question_that_was_not_suggested_is_not_recognised() -> None:
+    kept = (Turn("Hoeveel vakantie-uren heb ik?", "144 uur [1].", SUGGESTED),)
+
+    assert not was_suggested("Kan ik vakantie-uren kopen?", kept)

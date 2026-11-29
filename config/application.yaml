@@ -117,3 +117,6 @@ userTexts:
   # Shown above the footer or the notice when a question starts a new session after an
   # expired one (design §5.5). Only with conversationState memory.
   newConversation: "Dit is een nieuw gesprek: je eerdere vragen tellen niet meer mee."
+  # Shown before the answer when PolBot goes on with another question than the one asked
+  # (design §5.5); the question follows it. Only with conversationState memory.
+  questionAsRead: "Ik lees je vraag als:"

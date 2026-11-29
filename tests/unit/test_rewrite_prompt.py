@@ -49,3 +49,11 @@ def test_question_cannot_open_a_turns_block() -> None:
 
     assert prompt.message.count("<turns>") == 1
     assert prompt.message.count("</question>") == 1
+
+
+def test_suggested_follow_up_questions_never_reach_the_rewrite_prompt() -> None:
+    turn = Turn("Hoe lang is de proeftijd?", "Eén maand [1].", ("Mag de proeftijd langer zijn?",))
+
+    prompt = build_rewrite_prompt("instructies", (turn,), "en bij een vast contract?")
+
+    assert "Mag de proeftijd langer zijn?" not in prompt.message

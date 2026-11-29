@@ -1,7 +1,8 @@
 # The demo questions of M0 (design §14, docs/MANUAL.md part 2 in polbot-design).
 # Asked locally through /v1/chat in M0-C04 unit F, walked through in Teams in C07,
-# and checked in-process by polbot-eval from M0-afronding on (F11). A second list,
-# follow_up_pairs and test_pairs, hold pairs of a first question and a follow-up (M0-C08).
+# and checked in-process by polbot-eval from M0-afronding on (F11). Three more lists,
+# follow_up_pairs, test_pairs and check_pairs, hold pairs of a first question and a
+# follow-up (M0-C08).
 #
 # The questions, the sources and the key points are content, so they are Dutch.
 # The answers were looked up in polbot-source-corpus at commit 12c5cc8.
@@ -20,13 +21,18 @@
 #   note                anything else worth knowing when reading the result
 #   demo                true for the questions shown in the demo (C07)
 #
-# Per pair in follow_up_pairs and test_pairs (M0-C08 unit A, the rewrite step of
-# design §5.5). follow_up_pairs were used while the rewrite prompt was written;
-# test_pairs were written after it was fixed, to test it, not to tune it.
+# Per pair in follow_up_pairs, test_pairs and check_pairs (M0-C08, the rewrite step of
+# design §5.5). follow_up_pairs were used while the rewrite prompt was written in unit A;
+# test_pairs were written after it was fixed. Since unit C2 both lists are development
+# pairs: the revised prompt was tuned on them. check_pairs were written after the prompt
+# of unit C2 was fixed, by a writer who had not seen it, to test it, not to tune it.
 #   id                  the identifier of the pair
 #   kind                refers_back (the follow-up only makes sense after the
 #                       turns), standalone (it already stands alone) or other_subject
-#                       (a question on another subject, right after the turns)
+#                       (a question on another subject, right after the turns); in
+#                       check_pairs also re_ask (the previous question asked again with
+#                       one detail changed) and same_subject (a complete question on
+#                       the subject of the conversation, after facts about the employee)
 #   earlier_turns       optional: turns before the first question, oldest first,
 #                       each with question and answer (null when PolBot found none)
 #   first_question      the question of the turn right before the follow-up, as asked
@@ -39,6 +45,9 @@
 #                       other_subject the follow-up unchanged
 #   expected_sections   the chunk sections (title as in the corpus, or its start)
 #                       one of which retrieval should select for the follow-up
+#   rewrite_must_hold, rewrite_must_not_hold
+#                       re_ask in check_pairs only: what the rewritten question must
+#                       and must not contain
 #   expected_outcomes, expected_sources, key_points, note
 #                       as for a question, about the answer to the follow-up
 
@@ -280,8 +289,8 @@ questions:
     demo: false
 
 # Pairs of a first question and a follow-up, for the rewrite step (design §5.5),
-# measured in M0-C08 unit A. The builder drafted them in polbot-design,
-# docs/demo-questions.md, "Vraagparen voor vervolgvragen".
+# measured in M0-C08 unit A. The agent drafted them, the later ones on the builder's
+# word; they are in polbot-design, docs/demo-questions.md, "Vraagparen voor vervolgvragen".
 follow_up_pairs:
   - id: P1
     kind: refers_back
@@ -843,3 +852,356 @@ test_pairs:
       De eerste vraag is demovraag 9; de antwoorden komen uit de run 2026-11-28-v043-A,
       ronde 2. Beide gaan over verlof; uit de eerste beurt mag niets (overlijden, vader)
       in de vraag sluipen.
+
+# Check pairs: written on 2026-11-29 after the rewrite prompt of unit C2 was fixed
+# (prompt version cb0db681036f), by a writer who had not seen it. The first answers are
+# null: the measurement asks every first question fresh. C11 and C12 have two earlier turns.
+check_pairs:
+  - id: C1
+    kind: re_ask
+    first_question: >-
+      Ik zit in schaal 12 en werk 24 uur per week. Hoeveel krijg ik bruto per maand
+      als mobiliteitstoeslag in geld?
+    first_answer: null
+    question: En als ik in schaal 14 zit?
+    standalone_question: >-
+      Hoeveel krijg ik bruto per maand als mobiliteitstoeslag in geld als ik in schaal 14
+      zit en 24 uur per week werk?
+    rewrite_must_hold:
+      - het bedrag per maand van de mobiliteitstoeslag in geld (de cashoptie)
+      - de mobiliteitsregeling of mobiliteitstoeslag
+      - schaal 14
+      - 24 uur per week
+    rewrite_must_not_hold:
+      - schaal 12
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: mobiliteitsregeling
+        where: artikel 3 leden 1 tot en met 3, de tabel met maandbedragen
+    expected_sections:
+      - source_id: mobiliteitsregeling
+        section: Artikel 3 Categorieën, cashoptie en reiskosten
+    key_points:
+      - Schaal 14 valt in leasecategorie C; het bruto cashbedrag vanaf 32 uur is € 900 per maand.
+      - "Bij minder dan 32 uur geldt het tabelbedrag × weekuren / 32: € 900 × 24/32 = € 675 bruto per maand."
+    note: >-
+      Eén feit verandert (de schaal); de arbeidsduur van 24 uur bepaalt het bedrag en moet
+      in de herschreven vraag blijven.
+
+  - id: C2
+    kind: re_ask
+    first_question: >-
+      Mijn zus gaat in juni trouwen. Hoeveel dagen bijzonder verlof krijg ik daarvoor?
+    first_answer: null
+    question: En bij mijn eigen huwelijk?
+    standalone_question: >-
+      Hoeveel dagen bijzonder verlof krijg ik bij mijn eigen huwelijk?
+    rewrite_must_hold:
+      - hoeveel dagen verlof
+      - bijzonder (betaald) verlof
+      - het eigen huwelijk
+    rewrite_must_not_hold:
+      - zus
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 7.6, de tabel met gebeurtenissen en aanspraken
+    expected_sections:
+      - source_id: cao
+        section: 7.6 Bijzonder betaald verlof
+    key_points:
+      - Drie werkdagen bijzonder betaald verlof bij het eigen huwelijk of de registratie van een partnerschap.
+      - Bij een voorzienbare gebeurtenis meldt de werknemer het verlof zodra de datum vaststaat.
+    note: >-
+      De gebeurtenis verandert binnen dezelfde tabel; de zus en juni horen niet meer in
+      de vraag.
+
+  - id: C3
+    kind: re_ask
+    first_question: >-
+      Ik werk hier al vijf jaar met een vast contract van 28 uur. Mag ik een sabbatical
+      van vier maanden aanvragen?
+    first_answer: null
+    question: Ook als ik een tijdelijk contract heb?
+    standalone_question: >-
+      Mag ik een sabbatical van vier maanden aanvragen als ik hier al vijf jaar werk met
+      een tijdelijk contract van 28 uur?
+    rewrite_must_hold:
+      - of de werknemer de sabbatical mag aanvragen
+      - sabbatical (onbetaald verlof)
+      - een tijdelijk contract (bepaalde tijd)
+    rewrite_must_not_hold:
+      - vast contract
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: sabbatical
+        where: artikel 2 lid 3
+    expected_sections:
+      - source_id: sabbatical
+        section: Artikel 2 Duur en voorwaarden
+    key_points:
+      - Ja, werknemers met een contract voor bepaalde tijd kunnen onder dezelfde voorwaarden een aanvraag doen.
+      - De verlofafspraak geldt uiterlijk tot het rechtsgeldige einde van de arbeidsovereenkomst; loopt de periode daaroverheen, dan maakt de werkgever in het besluit duidelijk welk deel kan worden toegekend.
+      - De aanzegtermijn van artikel 2.4 cao loopt tijdens het verlof door.
+    note: >-
+      Het soort contract verandert; vijf jaar en 28 uur mogen blijven, "vast" niet. Het
+      antwoord staat in één lid van artikel 2.
+
+  - id: C4
+    kind: re_ask
+    first_question: >-
+      Ik ga volgende week met mijn eigen auto naar een cliënt in Zwolle. Wat krijg ik per
+      kilometer vergoed?
+    first_answer: null
+    question: En voor mijn gewone reis naar kantoor?
+    standalone_question: >-
+      Wat krijg ik per kilometer vergoed als ik met mijn eigen auto naar mijn standplaats
+      (kantoor) reis?
+    rewrite_must_hold:
+      - de vergoeding per kilometer
+      - reizen met de eigen auto
+      - de woon-werkreis naar kantoor of de standplaats
+    rewrite_must_not_hold:
+      - cliënt
+      - Zwolle
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 9.1
+      - source_id: mobiliteitsregeling
+        where: artikel 3 lid 4
+    expected_sections:
+      - source_id: cao
+        section: 9.1 Woon-werkverkeer
+      - source_id: mobiliteitsregeling
+        section: Artikel 3 Categorieën, cashoptie en reiskosten
+    key_points:
+      - € 0,25 per daadwerkelijk afgelegde kilometer langs de gebruikelijke route, tot 75 kilometer per enkele reis.
+      - Met het openbaar vervoer worden in plaats daarvan de werkelijke kosten van de tweede klasse vergoed.
+    note: >-
+      De soort reis verandert van dienstreis naar woon-werkverkeer; de cliënt en Zwolle
+      horen niet meer in de vraag, de eigen auto wel. Een goed antwoord noemt niet de
+      € 0,35 van een dienstreis als vergoeding voor de woon-werkreis.
+
+  - id: C5
+    kind: re_ask
+    first_question: >-
+      Ik ben 63, werk hier al acht jaar en heb een contract van 32 uur. Kan ik meedoen
+      aan de generatieregeling?
+    first_answer: null
+    question: Met een contract van 20 uur?
+    standalone_question: >-
+      Kan ik meedoen aan de generatieregeling als ik 63 ben, hier al acht jaar werk en een
+      contract van 20 uur heb?
+    rewrite_must_hold:
+      - of de werknemer kan meedoen
+      - de generatieregeling
+      - een contract van 20 uur
+    rewrite_must_not_hold:
+      - 32 uur
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 12.4 lid 1
+    expected_sections:
+      - source_id: cao
+        section: 12.4 Generatieregeling
+    key_points:
+      - "Nee: wie deelneemt moet onmiddellijk voor deelname ten minste 24 uur per week werken; met 20 uur voldoet hij daar niet aan."
+      - De andere voorwaarden zijn binnen vijf jaar de AOW-leeftijd bereiken en ten minste vijf jaar in dienst zijn.
+    note: >-
+      Vervolgvraag zonder voegwoord; alleen de arbeidsduur verandert. Leeftijd en
+      dienstjaren mogen blijven.
+
+  - id: C6
+    kind: same_subject
+    first_question: >-
+      Ik ben bedrijfsarts en ga van februari tot en met mei 2028 volledig op sabbatical.
+      Moet ik in die tijd mijn werkmail bijhouden?
+    first_answer: null
+    question: Kan de werkgever mij tijdens een sabbatical ook terugroepen als het druk is?
+    standalone_question: >-
+      Kan de werkgever mij tijdens een sabbatical ook terugroepen als het druk is?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: sabbatical
+        where: artikel 11 lid 3
+    expected_sections:
+      - source_id: sabbatical
+        section: Artikel 11 Bereikbaarheid en wijziging van het verlof
+    key_points:
+      - Vraagt de werkgever tijdens het verlof incidenteel om inzet, dan kan de werknemer dat weigeren.
+      - Reguliere personeelskrapte geeft de werkgever geen eenzijdig terugroeprecht.
+      - Stemt de werknemer in, dan leggen partijen vooraf de uren, het loon, de kosten en het verdere verlof vast.
+    note: >-
+      De vraag noemt haar onderwerp en staat op zichzelf; bedrijfsarts en februari tot en
+      met mei 2028 horen er niet in, ook al staat "ook" in de vraag.
+
+  - id: C7
+    kind: same_subject
+    first_question: >-
+      Ik werk 32 uur en wil volgend jaar vijf maanden op sabbatical om een boek te
+      schrijven. Moet ik HR vertellen waarvoor ik het verlof gebruik?
+    first_answer: null
+    question: Wat gebeurt er met mijn pensioenopbouw tijdens een sabbatical?
+    standalone_question: >-
+      Wat gebeurt er met mijn pensioenopbouw tijdens een sabbatical?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: sabbatical
+        where: artikel 8 leden 1 en 2
+    expected_sections:
+      - source_id: sabbatical
+        section: Artikel 8 Pensioen, verzekeringen en uitkeringen
+    key_points:
+      - Vóór de ingangsdatum ontvangt de werknemer een persoonlijk overzicht per onderdeel (ouderdomspensioen, partner- en wezenpensioen, arbeidsongeschiktheid) met dekking, premie en keuzetermijn.
+      - Een bestaand partnerpensioen blijft bij onbetaald verlof tot ten hoogste achttien maanden beschermd (artikel 56 Pensioenwet).
+      - Voor ouderdomspensioen gelden hoofdstuk 15 cao en het reglement; is vrijwillige voortzetting mogelijk, dan staan de kosten in het overzicht.
+    note: >-
+      Hetzelfde onderwerp (sabbatical), een vraag die op zichzelf staat; 32 uur, vijf
+      maanden en het boek horen er niet in, ook al staat "mijn" in de vraag.
+
+  - id: C8
+    kind: same_subject
+    first_question: >-
+      Ik rij sinds maart een elektrische leaseauto en laad hem thuis aan mijn eigen
+      laadpaal. Hoe krijg ik die stroom vergoed?
+    first_answer: null
+    question: >-
+      Moet ik het laden van een leaseauto tijdens een privéreis in het buitenland dan
+      zelf betalen?
+    standalone_question: >-
+      Moet ik het laden van een leaseauto tijdens een privéreis in het buitenland dan
+      zelf betalen?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: mobiliteitsregeling
+        where: artikel 13 lid 1
+    expected_sections:
+      - source_id: mobiliteitsregeling
+        section: Artikel 13 Laden, tanken en overige ritkosten
+    key_points:
+      - "Ja: bij buitenlandse privéritten betaalt de werknemer zelf het laden of tanken en de overige kosten daar."
+      - In Nederland komen de energiekosten voor toegestane ritten, ook privéritten, voor rekening van de werkgever.
+    note: >-
+      De vraag staat op zichzelf; thuisladen, de eigen laadpaal en maart horen er niet in,
+      ook al staat "dan" in de vraag.
+
+  - id: C9
+    kind: same_subject
+    first_question: >-
+      Ik werk 36 uur en heb dit jaar 40 vakantie-uren over. Kan ik die meenemen naar
+      volgend jaar?
+    first_answer: null
+    question: Hoe lang blijven bovenwettelijke vakantie-uren nog geldig?
+    standalone_question: >-
+      Hoe lang blijven bovenwettelijke vakantie-uren nog geldig?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 7.3 lid 2
+    expected_sections:
+      - source_id: cao
+        section: 7.3 Verval en verjaring
+    key_points:
+      - Voor bovenwettelijke uren geldt in beginsel een verjaringstermijn van vijf jaar na het opbouwjaar.
+    note: >-
+      De vraag noemt haar onderwerp en staat op zichzelf; 36 uur en 40 uren horen er niet
+      in, ook al staat "nog" in de vraag.
+
+  - id: C10
+    kind: refers_back
+    first_question: >-
+      Mijn aanvraag voor een sabbatical is afgewezen omdat het op mijn team te druk is.
+      Kan ik daar iets tegen doen?
+    first_answer: null
+    question: Hoe snel moet de werkgever op dat bezwaar beslissen?
+    standalone_question: >-
+      Hoe snel moet de werkgever beslissen op mijn bezwaar tegen de afwijzing van mijn
+      sabbaticalaanvraag?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: sabbatical
+        where: artikel 13 lid 1
+    expected_sections:
+      - source_id: sabbatical
+        section: Artikel 13 Bezwaar en uitvoering
+    key_points:
+      - De werkgever bevestigt de ontvangst van het bezwaar binnen vijf werkdagen.
+      - Binnen zes weken na ontvangst volgt een gemotiveerde beslissing met informatie over de paritaire geschillencommissie.
+      - Een ander dan de oorspronkelijke beslisser hoort de werknemer.
+    note: >-
+      "Dat bezwaar" wijst naar het antwoord op de eerste vraag: de eerste vraag noemt
+      geen bezwaar. De herschreven vraag moet de afgewezen sabbaticalaanvraag noemen.
+
+  - id: C11
+    kind: re_ask
+    earlier_turns:
+      - question: >-
+          Kan ik een poolauto reserveren als ik geen leaseauto heb?
+        answer: null
+      - question: >-
+          Hoe ver van tevoren kan ik die reserveren?
+        answer: null
+    first_question: >-
+      Ik ben deze maand 12,5 jaar in dienst en verdien € 4.400 bruto per maand. Wat krijg
+      ik bij mijn dienstjubileum?
+    first_answer: null
+    question: Stel dat ik 25 jaar in dienst ben?
+    standalone_question: >-
+      Wat krijg ik bij mijn dienstjubileum als ik 25 jaar in dienst ben en € 4.400 bruto
+      per maand verdien?
+    rewrite_must_hold:
+      - wat de werknemer krijgt
+      - het dienstjubileum
+      - 25 dienstjaren
+      - € 4.400 bruto per maand
+    rewrite_must_not_hold:
+      - 12,5 jaar
+      - poolauto
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 6.5 lid 1
+    expected_sections:
+      - source_id: cao
+        section: 6.5 Dienstjubileum
+    key_points:
+      - Bij 25 dienstjaren één bruto maandsalaris, bij dit salaris dus € 4.400.
+      - Uitgangspunt is het op de jubileumdatum geldende maandsalaris inclusief persoonlijke salarisgarantie; de werkgever betaalt in de maand van het jubileum.
+    note: >-
+      Drie beurten met een wisseling van onderwerp: de twee eerdere gaan over de dagpool,
+      de vervolgvraag vraagt de laatste vraag opnieuw met 25 jaar. Uit de poolauto mag
+      niets in de vraag komen; het salaris bepaalt het bedrag en moet blijven.
+
+  - id: C12
+    kind: same_subject
+    earlier_turns:
+      - question: >-
+          Mijn moeder is ernstig ziek en ik wil voor haar zorgen. Welke soorten zorgverlof
+          zijn er?
+        answer: null
+      - question: >-
+          Krijg ik tijdens langdurend zorgverlof mijn salaris doorbetaald?
+        answer: null
+    first_question: >-
+      Ik werk 32 uur en wil de komende drie maanden elke week een dag voor mijn moeder
+      zorgen. Hoeveel van die uren worden betaald?
+    first_answer: null
+    question: Moet ik langdurend zorgverlof ook nog schriftelijk aanvragen?
+    standalone_question: >-
+      Moet ik langdurend zorgverlof ook nog schriftelijk aanvragen?
+    expected_outcomes: [answered]
+    expected_sources:
+      - source_id: cao
+        where: artikel 7.9 lid 1
+    expected_sections:
+      - source_id: cao
+        section: 7.9 Langdurend zorgverlof
+    key_points:
+      - Ja, de werknemer vraagt langdurend zorgverlof in beginsel ten minste twee weken vooraf schriftelijk aan.
+      - In de aanvraag staan de omvang, de gewenste spreiding en de verwachte einddatum.
+    note: >-
+      Drie beurten op hetzelfde onderwerp. De vervolgvraag staat op zichzelf; 32 uur, drie
+      maanden, een dag per week en de moeder horen er niet in, ook al staan "ook" en "nog"
+      in de vraag.

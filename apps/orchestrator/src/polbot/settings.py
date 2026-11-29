@@ -49,6 +49,7 @@ class UserTexts(BaseModel):
     error: str = Field(min_length=1)
     error_output_limit: str = Field(min_length=1)
     new_conversation: str = Field(min_length=1)
+    question_as_read: str = Field(min_length=1)
 
 
 class Settings(BaseSettings):

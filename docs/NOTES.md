@@ -63,6 +63,11 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   testproces, met `CONVERSATION_STATE=memory` en één `conversation_id` per paar; ongeveer zestig modelaanroepen.
   `uv run pytest -m integration tests/integration/test_conversation.py`. Per lijst schrijft hij iedere beurt (vraag,
   herschreven vraag, tijden, outcome, antwoord, bronnen) naar `.local/conversation-runs/<tijd>-<lijst>.json`.
+  Sinds eenheid C2 is dat de meting van design §17: drie rondes van `follow_up_pairs`, `test_pairs` en `check_pairs`,
+  de dertien demovragen achter elkaar in één gesprek per ronde (`demo_conversation`) en één ronde met de eerste
+  aangeboden vervolgvraag van de eerste zes demovragen (`clicks`); ongeveer 250 beurten, een kwartier. Per beurt ook
+  de ronde, de JSON-velden van iedere herschrijfaanroep, hoe de vraag verderging (`went_on`) en of een verwachte
+  sectie is geciteerd.
 - De herschrijfaanroep (sinds C08 eenheid A; design §5.5): `rewriteReasoningEffort` in `config/application.yaml`; de
   deployment is `rewriteDeploymentName` per omgeving en zonder die waarde `chatDeploymentName`. `rewriteModel` leest
   nog niemand. De uitvoergrens is `maxOutputTokens`. Het model antwoordt in JSON (Structured Outputs); is de vraag
@@ -74,7 +79,10 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   statusupdate, herschrijft een vraag als de sessie al beurten heeft, en schrijft de sessie na de auditregel terug;
   alleen als het verzoek een `conversation_id` van het kanaal heeft (bij `/v1/chat`: het veld `conversation_id`).
   Is de sessie verlopen, dan staat `userTexts.newConversation` boven de voetregel of de melding. Met `"off"` maakt
-  `main.py` geen store en verandert er niets aan een beurt.
+  `main.py` geen store en verandert er niets aan een beurt. Sinds eenheid C2: een vraag die gelijk is aan een
+  vervolgvraag die PolBot in de sessie aanbood, gaat zonder herschrijfaanroep verder; een vraag die al ieder woord
+  van het onderwerp noemt dat het model geeft, gaat verder zoals gesteld; en wijkt de herschreven vraag af van de
+  gestelde, dan stuurt `ChatService` vóór het antwoord de regel `userTexts.questionAsRead` met die vraag.
 - Bicep: `az bicep build --file infra/foundation.bicep` en `az bicep lint --file infra/foundation.bicep`, net zo voor
   `infra/app.bicep` en de modules; de linterregels staan in `infra/bicepconfig.json`. Een parameterbestand:
   `IMAGE_TAG=<tag> az bicep build-params --file infra/environments/sandbox.app.bicepparam --stdout`.

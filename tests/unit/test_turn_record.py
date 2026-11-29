@@ -110,3 +110,23 @@ def test_filter_category_of_a_stopped_rewrite_call_reaches_the_audit_event(
     event = audit_event(turn, outcome_for("content_filter_input"), START, make_settings())
 
     assert (event.content_filter_category, event.rewrite_calls) == ("hate", 1)
+
+
+def test_question_changed_when_the_rewrite_gave_another_question() -> None:
+    turn = new_turn()
+    turn.rewrite = Rewrite(
+        question="Hoe lang duurt de proeftijd bij een vast contract?", output=None, ends=()
+    )
+
+    assert turn.question_changed
+
+
+def test_question_not_changed_without_a_rewrite() -> None:
+    assert not new_turn().question_changed
+
+
+def test_question_not_changed_when_only_case_or_whitespace_differ() -> None:
+    turn = new_turn()
+    turn.rewrite = Rewrite(question="  hoe lang  duurt de Proeftijd? ", output=None, ends=())
+
+    assert not turn.question_changed

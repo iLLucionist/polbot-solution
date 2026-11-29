@@ -323,6 +323,14 @@ def test_settings_read_the_line_about_a_new_conversation(
     assert line == "Dit is een nieuw gesprek: je eerdere vragen tellen niet meer mee."
 
 
+def test_settings_read_the_text_before_a_question_as_read(
+    make_settings: Callable[..., Settings],
+) -> None:
+    text = make_settings().user_texts.question_as_read
+
+    assert text == "Ik lees je vraag als:"
+
+
 def test_conversation_state_memory_is_accepted(make_settings: Callable[..., Settings]) -> None:
     settings = make_settings(conversation_state="memory")
 

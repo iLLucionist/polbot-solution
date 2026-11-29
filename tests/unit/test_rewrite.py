@@ -263,3 +263,39 @@ def test_rewritten_question_of_exactly_the_limit_is_usable() -> None:
     rewrite = Rewrite(question="x" * 500, output=output(True, "x" * 500), ends=(END,))
 
     check_rewritten_question(rewrite, 500)
+
+
+def test_question_that_names_its_subject_goes_on_as_asked_though_said_to_refer_back() -> None:
+    asked = "Moet ik me ook ziek melden als ik tijdens mijn sabbatical ziek word?"
+    filled = output(True, f"{asked[:-1]} en deze week ziek ben geworden?", "ziekmelding sabbatical")
+
+    question = chosen_question(asked, filled)
+
+    assert question == asked
+
+
+def test_question_that_lacks_a_word_of_the_subject_is_rewritten() -> None:
+    rewritten = output(True, "Hoe lang is de proeftijd bij een vast contract?", "proeftijd")
+
+    question = chosen_question("En bij een vast contract?", rewritten)
+
+    assert question == "Hoe lang is de proeftijd bij een vast contract?"
+
+
+def test_subject_without_a_word_to_check_leaves_the_choice_to_the_model() -> None:
+    rewritten = output(True, "Geldt de cao ook voor mij als ik 32 uur werk?", "cao")
+
+    question = chosen_question("En de cao?", rewritten)
+
+    assert question == "Geldt de cao ook voor mij als ik 32 uur werk?"
+
+
+def test_copy_of_a_question_that_names_its_subject_gets_no_second_try() -> None:
+    asked = "Hoeveel vakantie-uren krijg ik bij deeltijd?"
+    generator = ScriptedGenerator(
+        (output_json(True, asked), output_json(True, "Iets anders?")), END
+    )
+
+    rewrite = asyncio.run(rewrite_question(generator, PROMPT, asked))
+
+    assert (rewrite.question, rewrite.attempts, generator.calls) == (asked, 1, 1)

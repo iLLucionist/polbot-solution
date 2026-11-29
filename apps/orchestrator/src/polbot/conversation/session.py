@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from itertools import chain
 
 from polbot_contracts.outcome import Outcome
 
@@ -11,11 +12,14 @@ class Turn:
     """One turn of a session: the standalone question and the answer as the user saw it.
 
     The answer is the answer text without the block of follow-up questions and without the
-    footer; None for a turn whose answer is not kept (design §5.5).
+    footer; None for a turn whose answer is not kept (design §5.5). `follow_up_questions`
+    are the questions the channel offered under that answer; they serve only to recognise
+    a suggested question and never reach a model.
     """
 
     question: str
     answer: str | None
+    follow_up_questions: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -24,6 +28,21 @@ class Session:
 
     turns: tuple[Turn, ...]
     last_turn_at: datetime
+
+
+def same_question(first: str, second: str) -> bool:
+    """Return whether two questions are the same text; case and whitespace do not count."""
+    return " ".join(first.split()).casefold() == " ".join(second.split()).casefold()
+
+
+def was_suggested(question: str, turns: tuple[Turn, ...]) -> bool:
+    """Return whether `question` is a follow-up question PolBot suggested under one of `turns`.
+
+    Every kept turn counts, not only the last: a click arrives as a plain message, so the
+    text is all there is to recognise it by (design §5.5).
+    """
+    offered = chain.from_iterable(turn.follow_up_questions for turn in turns)
+    return any(same_question(question, suggested) for suggested in offered)
 
 
 def has_expired(session: Session, now: datetime, timeout: timedelta) -> bool:
@@ -46,16 +65,18 @@ def session_after_turn(
     return Session(turns=kept[-max_turns:], last_turn_at=now)
 
 
-def turn_to_keep(outcome: Outcome, question: str, answer: str) -> Turn | None:
+def turn_to_keep(
+    outcome: Outcome, question: str, answer: str, follow_up_questions: tuple[str, ...]
+) -> Turn | None:
     """Return the turn the session keeps for this outcome, or None when it keeps none.
 
     `answer` is the answer text as the user saw it: the caller has removed the block of
-    follow-up questions, and the footer is never part of it. `answered` keeps that answer;
-    `insufficient_information` keeps no answer; a refused or failed turn says nothing about
-    what the conversation is about (design §5.5).
+    follow-up questions, and the footer is never part of it. `answered` keeps that answer
+    and the follow-up questions the channel got; `insufficient_information` keeps neither;
+    a refused or failed turn says nothing about what the conversation is about (design §5.5).
     """
     if outcome == "answered":
-        return Turn(question=question, answer=answer)
+        return Turn(question=question, answer=answer, follow_up_questions=follow_up_questions)
     if outcome == "insufficient_information":
         return Turn(question=question, answer=None)
     return None

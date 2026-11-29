@@ -38,6 +38,7 @@ CONVERSATION = "conversation-1"
 FOLLOW_UP = "En bij een vast contract?"
 EARLIER = Turn(QUESTION, ANSWER)
 OTHER_QUESTION = "Hoeveel vakantiedagen heb ik?"
+SUGGESTED = ("Kan de proeftijd worden verlengd?", "Geldt de proeftijd ook bij een vast contract?")
 
 
 @pytest.fixture
@@ -251,7 +252,8 @@ def test_session_keeps_the_answer_without_the_block_of_follow_up_questions(
 
     ask(settings, fakes, QUESTION)
 
-    assert only_written(store).turns == (Turn(QUESTION, ANSWER),)
+    [kept] = only_written(store).turns
+    assert kept.answer == ANSWER
 
 
 def test_session_keeps_the_standalone_question_of_a_follow_up(settings: Settings) -> None:
@@ -359,3 +361,74 @@ def test_turn_without_a_conversation_id_of_the_channel_has_no_session(settings: 
     assert store.writes == []
     assert fakes.rewriter.prompts == []
     assert searched_questions(fakes) == [FOLLOW_UP]
+
+
+def reading_line(settings: Settings, question: str) -> str:
+    return f"{settings.user_texts.question_as_read} {question}\n\n"
+
+
+def test_rewritten_question_is_shown_before_the_answer(settings: Settings) -> None:
+    fakes = Fakes(conversations=store_with_session())
+
+    ask(settings, fakes)
+
+    assert fakes.channel.deltas[0] == reading_line(settings, REWRITTEN)
+    assert "".join(fakes.channel.deltas[1:]) == ANSWER
+    assert not only_final(fakes).replaces_streamed_text
+
+
+def test_question_that_goes_on_as_asked_shows_no_line(settings: Settings) -> None:
+    rewriter = FakeGenerator(rewrite_call("Hoeveel vakantiedagen heb ik per jaar?", refers=False))
+    fakes = Fakes(rewriter=rewriter, conversations=store_with_session())
+
+    ask(settings, fakes, OTHER_QUESTION)
+
+    assert "".join(fakes.channel.deltas) == ANSWER
+
+
+def test_line_stays_above_the_notice_of_a_turn_without_answer(settings: Settings) -> None:
+    fakes = Fakes(retriever=FakeRetriever(hits=()), conversations=store_with_session())
+
+    ask(settings, fakes)
+
+    final = only_final(fakes)
+    assert fakes.channel.deltas == [reading_line(settings, REWRITTEN)]
+    assert (final.text, final.replaces_streamed_text) == (
+        settings.user_texts.insufficient_information,
+        False,
+    )
+
+
+def test_line_that_cannot_be_delivered_gives_delivery_error(settings: Settings) -> None:
+    channel = FakeResponseChannel(fails_on=frozenset({"send_delta"}))
+    fakes = Fakes(channel=channel, conversations=store_with_session())
+
+    ask(settings, fakes)
+
+    event = only_event(fakes)
+    assert (event.outcome, event.outcome_reason) == ("error", "delivery_error")
+    assert fakes.retriever.searches == []
+
+
+def test_suggested_follow_up_question_makes_no_rewrite_call(settings: Settings) -> None:
+    store = store_with_session(turns=(Turn(QUESTION, ANSWER, SUGGESTED), Turn("Vraag 2?", None)))
+    fakes = Fakes(conversations=store)
+
+    ask(settings, fakes, " kan de proeftijd  worden verlengd?")
+
+    event = only_event(fakes)
+    assert fakes.rewriter.prompts == []
+    assert searched_questions(fakes) == [" kan de proeftijd  worden verlengd?"]
+    assert (event.rewritten_question, event.rewrite_calls) == ("", None)
+    assert "".join(fakes.channel.deltas) == ANSWER
+
+
+def test_session_keeps_the_follow_up_questions_of_an_answer(settings: Settings) -> None:
+    block = f"\n\n{FOLLOW_UP_MARKER}\n- {SUGGESTED[0]}\n- {SUGGESTED[1]}"
+    store = FakeConversationStore()
+    fakes = Fakes(generator=FakeGenerator(model_call(ANSWER, block)), conversations=store)
+
+    ask(settings, fakes, QUESTION)
+
+    assert only_written(store).turns == (Turn(QUESTION, ANSWER, SUGGESTED),)
+    assert only_final(fakes).follow_up_questions == SUGGESTED

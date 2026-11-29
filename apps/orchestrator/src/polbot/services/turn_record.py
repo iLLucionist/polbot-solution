@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from polbot.auth.principal import Principal
-from polbot.conversation.session import Turn
+from polbot.conversation.session import Turn, same_question
 from polbot.generation.generator import GenerationEnd
 from polbot.generation.grounded_prompt import prompt_version
 from polbot.generation.rewrite import Rewrite
@@ -71,6 +71,14 @@ class TurnRecord:
     def standalone_question(self) -> str:
         """Return the question that search and the model get: the rewritten one, else as asked."""
         return self.rewrite.question if self.rewrite else self.question
+
+    @property
+    def question_changed(self) -> bool:
+        """Return whether the rewrite step gave another question than the one asked.
+
+        Case and whitespace do not count (design §5.5).
+        """
+        return self.rewrite is not None and not same_question(self.rewrite.question, self.question)
 
 
 def elapsed_ms(start: datetime, end: datetime) -> int:

@@ -15,6 +15,7 @@ from typing import Any
 from openai.types.responses import ResponseFormatTextJSONSchemaConfigParam
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from polbot.conversation.session import same_question
 from polbot.generation.generator import GenerationEnd, GenerationError, Generator, Prompt
 
 # The JSON schema of the answer, strict: every field required, nothing else allowed. The
@@ -93,13 +94,45 @@ def parse_rewrite_output(text: str) -> RewriteOutput:
         raise RewriteFormatError("the rewrite call returned no valid JSON") from error
 
 
+def compact(text: str) -> str:
+    """Return the text in lower case without spaces or punctuation: "ziek melden" → "ziekmelden"."""
+    return re.sub(r"\W+", "", text.casefold())
+
+
+def subject_words(subject: str) -> list[str]:
+    """Return the words of four or more letters of the subject the model named, in lower case."""
+    return [word for word in re.findall(r"\w+", subject.casefold()) if len(word) >= 4]
+
+
+def added_subject_words(question: str, subject: str) -> list[str]:
+    """Return the subject words that the question as asked lacks.
+
+    A word counts as present by its first six letters in the text without spaces, so
+    "sabbatical" covers "sabbaticalverlof" and "ziek melden" covers "ziekmelding".
+    """
+    asked = compact(question)
+    return [word for word in subject_words(subject) if word[:6] not in asked]
+
+
+def names_its_subject(question: str, output: RewriteOutput) -> bool:
+    """Return whether the question as asked already holds every word of the subject the model named.
+
+    A subject without a word of four or more letters has nothing to check: False, and what
+    the model said holds. This simple rule was derived from the recorded outputs of the
+    measurement of 28 and 29 November 2026 (design §5.5); it can let a real follow-up go
+    on as asked when that question already holds the word of its subject.
+    """
+    return bool(subject_words(output.subject)) and not added_subject_words(question, output.subject)
+
+
 def chosen_question(question: str, output: RewriteOutput) -> str:
     """Return the question to search with: the original when it needs no conversation.
 
-    A question that stands on its own comes back exactly as asked, whatever the model wrote
-    in `standalone_question`: code decides that, so the model cannot change a word of it.
+    A question goes on exactly as asked when the model says it stands on its own, or when
+    it names its own subject (design §5.5), whatever the model wrote in
+    `standalone_question`: code decides that, so the model cannot change a word of it.
     """
-    if not output.refers_to_conversation:
+    if not output.refers_to_conversation or names_its_subject(question, output):
         return question
     return output.standalone_question.strip()
 
@@ -109,34 +142,30 @@ def is_copied(question: str, output: RewriteOutput) -> bool:
 
     Case and whitespace do not count: a copy with another capital is still a copy.
     """
-    copy = " ".join(output.standalone_question.split()).casefold()
-    return output.refers_to_conversation and copy == " ".join(question.split()).casefold()
-
-
-def compact(text: str) -> str:
-    """Return the text in lower case without spaces or punctuation: "ziek melden" → "ziekmelden"."""
-    return re.sub(r"\W+", "", text.casefold())
+    return output.refers_to_conversation and same_question(output.standalone_question, question)
 
 
 def misses_subject(question: str, output: RewriteOutput) -> bool:
     """Return whether the rewrite of a question that refers back leaves out the subject it adds.
 
-    The model names the subject itself. Its words of four or more letters that the question
-    as asked lacks are what the rewrite must add; when none of them is in the rewritten
-    question ("Mag dat bij een vast contract?" for "proeftijd"), it is not standalone yet.
-    A word counts as present by its first six letters in the text without spaces, so
-    "sabbatical" covers "sabbaticalverlof" and "ziek melden" covers "ziekmelding". When the
-    subject adds no such word, it cannot be checked.
+    The model names the subject itself. Its words that the question as asked lacks are what
+    the rewrite must add; when none of them is in the rewritten question ("Mag dat bij een
+    vast contract?" for "proeftijd"), it is not standalone yet. When the subject adds no
+    such word, it cannot be checked.
     """
-    asked, rewritten = compact(question), compact(output.standalone_question)
-    words = re.findall(r"\w+", output.subject.casefold())
-    added = [word for word in words if len(word) >= 4 and word[:6] not in asked]
+    added = added_subject_words(question, output.subject)
+    rewritten = compact(output.standalone_question)
     present = any(word[:6] in rewritten for word in added)
     return output.refers_to_conversation and bool(added) and not present
 
 
 def needs_second_try(question: str, output: RewriteOutput) -> bool:
-    """Return whether the rewrite of a question that refers back is a copy or misses its subject."""
+    """Return whether the rewrite of a question that refers back is a copy or misses its subject.
+
+    A question that names its own subject goes on as asked, so it never needs one.
+    """
+    if names_its_subject(question, output):
+        return False
     return is_copied(question, output) or misses_subject(question, output)
 
 
