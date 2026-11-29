@@ -68,8 +68,11 @@ class TurnRecord:
         return self.citation_check.valid if self.citation_check else ()
 
     @property
-    def standalone_question(self) -> str:
-        """Return the question that search and the model get: the rewritten one, else as asked."""
+    def search_question(self) -> str:
+        """Return the question to search with: the rewritten one, else the question as asked.
+
+        The answer model never gets it: it gets the question as asked (design §5.5).
+        """
         return self.rewrite.question if self.rewrite else self.question
 
     @property

@@ -67,7 +67,8 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   de dertien demovragen achter elkaar in één gesprek per ronde (`demo_conversation`) en één ronde met de eerste
   aangeboden vervolgvraag van de eerste zes demovragen (`clicks`); ongeveer 250 beurten, een kwartier. Per beurt ook
   de ronde, de JSON-velden van iedere herschrijfaanroep, hoe de vraag verderging (`went_on`) en of een verwachte
-  sectie is geciteerd.
+  sectie is geciteerd. Sinds eenheid C3 noemt het runbestand ook de versie van `prompts/conversation-context.md`
+  (`conversation_prompt_version`).
 - De herschrijfaanroep (sinds C08 eenheid A; design §5.5): `rewriteReasoningEffort` in `config/application.yaml`; de
   deployment is `rewriteDeploymentName` per omgeving en zonder die waarde `chatDeploymentName`. `rewriteModel` leest
   nog niemand. De uitvoergrens is `maxOutputTokens`. Het model antwoordt in JSON (Structured Outputs); is de vraag
@@ -83,6 +84,11 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   vervolgvraag die PolBot in de sessie aanbood, gaat zonder herschrijfaanroep verder; een vraag die al ieder woord
   van het onderwerp noemt dat het model geeft, gaat verder zoals gesteld; en wijkt de herschreven vraag af van de
   gestelde, dan stuurt `ChatService` vóór het antwoord de regel `userTexts.questionAsRead` met die vraag.
+  Sinds eenheid C3 is de herschreven vraag alleen de zoekvraag: het antwoordmodel krijgt de fragmenten, de eerdere
+  beurten van de sessie tussen `<conversation>` en `</conversation>`, en de vraag zoals gesteld, met achter de
+  instructie de regels van `prompts/conversation-context.md`. Zonder beurten (met `"off"`, bij de eerste vraag van
+  een sessie en na het verlopen ervan) is de prompt die van een losse vraag. De sessie bewaart de vraag zoals
+  gesteld en het antwoord zonder bronnummers; `userTexts.questionAsRead` is voorlopig "Ik zoek op:".
 - Bicep: `az bicep build --file infra/foundation.bicep` en `az bicep lint --file infra/foundation.bicep`, net zo voor
   `infra/app.bicep` en de modules; de linterregels staan in `infra/bicepconfig.json`. Een parameterbestand:
   `IMAGE_TAG=<tag> az bicep build-params --file infra/environments/sandbox.app.bicepparam --stdout`.
@@ -100,8 +106,8 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   De scripts hebben die regel daarom niet; het manifest eist `powershell-yaml`.
 - `ENVIRONMENT=sandbox uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`
   start de app; `curl -s localhost:8000/health/live` geeft `{"status":"ok"}`. Het settings-object (sinds C04
-  eenheid A) leest `config/application.yaml` en de prompts in `prompts/`: `grounded-answer.md` (sinds C04 eenheid C) en
-  `rewrite-question.md` (sinds C08 eenheid A), met
+  eenheid A) leest `config/application.yaml` en de prompts in `prompts/`: `grounded-answer.md` (sinds C04 eenheid C),
+  `rewrite-question.md` (sinds C08 eenheid A) en `conversation-context.md` (sinds C08 eenheid C3), met
   `ENVIRONMENT` ook `.local/outputs.<env>.json`, en daarna de
   omgevingsvariabelen, die beide overschrijven (`HTTP_CHAT_MODE=dev`, `ALLOWED_CHANNELS='["teams_personal","http"]'`;
   een lijst als JSON). Zonder `ENVIRONMENT` of zonder outputs-bestand weigert de app te starten en noemt hij de

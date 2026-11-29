@@ -189,6 +189,18 @@ def test_settings_read_the_grounded_prompt(monkeypatch: pytest.MonkeyPatch, tmp_
     )
 
 
+def test_settings_read_the_conversation_instructions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "sandbox")
+
+    settings = load_settings(CONFIG_FILE, PROMPTS_FOLDER, write_outputs(tmp_path, OUTPUTS))
+
+    assert settings.conversation_prompt == (PROMPTS_FOLDER / "conversation-context.md").read_text(
+        encoding="utf-8"
+    )
+
+
 def test_settings_read_the_rewrite_prompt(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("ENVIRONMENT", "sandbox")
 
@@ -204,6 +216,7 @@ def test_empty_prompt_file_refuses_start(monkeypatch: pytest.MonkeyPatch, tmp_pa
     prompts = tmp_path / "prompts"
     prompts.mkdir()
     (prompts / "grounded-answer.md").write_text("", encoding="utf-8")
+    (prompts / "conversation-context.md").write_text("Een gesprek.", encoding="utf-8")
     (prompts / "rewrite-question.md").write_text("Herschrijf.", encoding="utf-8")
 
     with pytest.raises(ValidationError, match="grounded_prompt"):
@@ -328,7 +341,7 @@ def test_settings_read_the_text_before_a_question_as_read(
 ) -> None:
     text = make_settings().user_texts.question_as_read
 
-    assert text == "Ik lees je vraag als:"
+    assert text == "Ik zoek op:"
 
 
 def test_conversation_state_memory_is_accepted(make_settings: Callable[..., Settings]) -> None:

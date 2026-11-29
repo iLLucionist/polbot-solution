@@ -18,7 +18,7 @@ from polbot.conversation.session import (
 from polbot.conversation.store import ConversationStore
 from polbot.generation.follow_up import answer_text, follow_up_questions, visible_text
 from polbot.generation.generator import GenerationEnd, GenerationError, Generator, Prompt
-from polbot.generation.grounded_prompt import build_prompt
+from polbot.generation.grounded_prompt import build_conversation_prompt, build_prompt
 from polbot.generation.rewrite import check_rewritten_question, rewrite_question
 from polbot.generation.rewrite_prompt import build_rewrite_prompt
 from polbot.generation.sentinel import check_sentinel
@@ -26,7 +26,7 @@ from polbot.models.chat import Citation
 from polbot.retrieval.retriever import Hit, Retriever
 from polbot.retrieval.selection import select_hits
 from polbot.retrieval.source_link import SourceLinkProvider
-from polbot.services.citations import check_citations
+from polbot.services.citations import check_citations, without_citations
 from polbot.services.failure import failure_reason, log_failure
 from polbot.services.final_answer import final_answer, with_new_conversation_line
 from polbot.services.input_check import check_input
@@ -163,7 +163,8 @@ class ChatService:
 
         # With a session: read it, and rewrite a question that follows earlier turns (design
         # §5.2 step 5). A question PolBot suggested itself is complete and goes on as asked.
-        # The steps after this work with the standalone question.
+        # The rewritten question serves only the search; the answer model gets the question
+        # as asked.
         if conversations is not None:
             await self._read_session(turn, conversations)
         if turn.session_turns and not was_suggested(turn.question, turn.session_turns):
@@ -217,7 +218,7 @@ class ChatService:
         return None
 
     async def _show_reading(self, turn: TurnRecord, channel: ResponseChannel) -> None:
-        """Send the line that says how the question was read, when it is not the question as asked.
+        """Send the line that says what is searched with, when it is not the question as asked.
 
         The line is no answer text: it sets neither `streamed` nor `sent_chars`, so it never
         makes the final message replace streamed text (design §5.5).
@@ -226,13 +227,13 @@ class ChatService:
             DeliveryError: When the channel fails to deliver the line.
         """
         if turn.question_changed:
-            line = f"{self.settings.user_texts.question_as_read} {turn.standalone_question}\n\n"
+            line = f"{self.settings.user_texts.question_as_read} {turn.search_question}\n\n"
             await deliver_part(channel.send_delta(line))
 
     async def _search(self, turn: TurnRecord) -> tuple[Hit, ...]:
         """Search with the turn's entitlements and keep the hits that go to the model."""
         started = self.now()
-        candidates = await self.retriever.search(turn.standalone_question, turn.entitlements)
+        candidates = await self.retriever.search(turn.search_question, turn.entitlements)
         turn.hits = select_hits(
             candidates, self.settings.top_k, self.settings.max_chunks_per_source
         )
@@ -241,9 +242,9 @@ class ChatService:
 
     async def _generate(self, turn: TurnRecord, channel: ResponseChannel) -> TurnOutcome:
         """Ask the model, stream its answer and decide the outcome (design §5.2 steps 8 to 10)."""
-        # Give the model the hits as numbered fragments and stream what it answers.
-        prompt = build_prompt(self.settings.grounded_prompt, turn.standalone_question, turn.hits)
-        end = await self._stream_answer(turn, channel, prompt)
+        # Give the model the hits as numbered fragments, the earlier turns if there are any and
+        # the question as asked, and stream what it answers.
+        end = await self._stream_answer(turn, channel, self._answer_prompt(turn))
 
         # Only a completed answer that is no sentinel has citations to check (design §5.3).
         # A held-back end that did not become the marker goes out first. The block of
@@ -254,6 +255,23 @@ class ChatService:
                 await self._send_shown(turn, channel, answer_text(turn.answer))
             turn.citation_check = check_citations(answer_text(turn.answer), len(turn.hits))
         return decide_generation_outcome(end.status, sentinel == "sentinel", len(turn.cited))
+
+    def _answer_prompt(self, turn: TurnRecord) -> Prompt:
+        """Return the prompt of the answer call, always with the question as asked.
+
+        With earlier turns in the session the conversation goes along, behind its own rules;
+        without them the prompt is that of a single question (design §5.4 points 1 and 2).
+        """
+        settings = self.settings
+        if not turn.session_turns:
+            return build_prompt(settings.grounded_prompt, turn.question, turn.hits)
+        return build_conversation_prompt(
+            settings.grounded_prompt,
+            settings.conversation_prompt,
+            turn.session_turns,
+            turn.question,
+            turn.hits,
+        )
 
     async def _stream_answer(
         self, turn: TurnRecord, channel: ResponseChannel, prompt: Prompt
@@ -346,8 +364,8 @@ class ChatService:
 
         Only a turn whose session was read writes: one that passed the access check and the
         input check. It moves the time of the session to that of the question, and adds itself
-        when its outcome is kept, with the standalone question, the answer as shown and the
-        follow-up questions that `_final` gave the channel.
+        when its outcome is kept, with the question as asked, the answer as shown without its
+        citation numbers and the follow-up questions that `_final` gave the channel.
         """
         if conversations is None or turn.session_turns is None:
             return
@@ -355,9 +373,8 @@ class ChatService:
         offered = follow_up_questions(
             turn.answer, settings.max_follow_up_questions, settings.max_follow_up_question_chars
         )
-        kept = turn_to_keep(
-            outcome.outcome, turn.standalone_question, answer_text(turn.answer), offered
-        )
+        answer = without_citations(answer_text(turn.answer))
+        kept = turn_to_keep(outcome.outcome, turn.question, answer, offered)
         session = session_after_turn(
             turn.session_turns, kept, turn.started, settings.conversation_state_turns
         )

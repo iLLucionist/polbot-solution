@@ -73,6 +73,7 @@ def model_call(
 
 
 ANSWER = "De proeftijd duurt twee maanden [1]."
+KEPT_ANSWER = "De proeftijd duurt twee maanden."  # as a session keeps it: without the number
 ANSWER_CALL = model_call("De proeftijd duurt ", "twee maanden [1].")
 
 

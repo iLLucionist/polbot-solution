@@ -1,6 +1,11 @@
 import pytest
 
-from polbot.services.citations import check_citations, cited_numbers, sentences
+from polbot.services.citations import (
+    check_citations,
+    cited_numbers,
+    sentences,
+    without_citations,
+)
 from polbot_contracts.audit_event import CitationCounts
 
 
@@ -68,3 +73,21 @@ def test_every_line_is_a_sentence() -> None:
     found = sentences("Vergoedingen:\n- fiets [1]\n\n- trein [2]")
 
     assert found == ("Vergoedingen:", "- fiets [1]", "- trein [2]")
+
+
+def test_citation_numbers_are_removed_from_a_text() -> None:
+    text = without_citations("De proeftijd duurt twee maanden [1]. Daarna een gesprek [2][3].")
+
+    assert text == "De proeftijd duurt twee maanden. Daarna een gesprek."
+
+
+def test_several_numbers_in_one_pair_of_brackets_are_removed() -> None:
+    text = without_citations("Zo staat het in beide [1, 3] en verder [2,4].")
+
+    assert text == "Zo staat het in beide en verder."
+
+
+def test_text_without_citations_stays_as_it_is() -> None:
+    text = "Twee maanden.\n\nWat verder geldt:\n- een gesprek na een maand"
+
+    assert without_citations(text) == text

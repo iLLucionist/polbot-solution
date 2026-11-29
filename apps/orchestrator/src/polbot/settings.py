@@ -120,10 +120,12 @@ class Settings(BaseSettings):
     storage_blob_endpoint: str
     orchestrator_identity_client_id: str = Field(min_length=1)
 
-    # Texts for the user, the instructions of the grounded prompt (design §5.4) and those
+    # Texts for the user, the instructions of the grounded prompt (design §5.4), the rules
+    # behind them for a question inside a conversation (§5.4 point 2) and the instructions
     # of the rewrite call (§5.5).
     user_texts: UserTexts
     grounded_prompt: str = Field(min_length=1)
+    conversation_prompt: str = Field(min_length=1)
     rewrite_prompt: str = Field(min_length=1)
 
     # Set by Azure: the image tag by Bicep (design §12.1), CONTAINER_APP_NAME and
@@ -204,7 +206,8 @@ def read_outputs(path: Path) -> dict[str, Any]:
 def load_settings(config_file: Path, prompts_folder: Path, outputs_folder: Path) -> Settings:
     """Read the config file, the prompts, the outputs of `ENVIRONMENT` if set, and the environment.
 
-    The prompts folder holds `grounded-answer.md` and `rewrite-question.md`.
+    The prompts folder holds `grounded-answer.md`, `conversation-context.md` and
+    `rewrite-question.md`.
 
     Raises:
         pydantic.ValidationError: When a value is missing or invalid, or the
@@ -213,6 +216,9 @@ def load_settings(config_file: Path, prompts_folder: Path, outputs_folder: Path)
     # The files first; on a workstation the outputs file adds the values Bicep sets in Azure.
     values = read_application_config(config_file)
     values["grounded_prompt"] = (prompts_folder / "grounded-answer.md").read_text(encoding="utf-8")
+    values["conversation_prompt"] = (prompts_folder / "conversation-context.md").read_text(
+        encoding="utf-8"
+    )
     values["rewrite_prompt"] = (prompts_folder / "rewrite-question.md").read_text(encoding="utf-8")
     environment = LocalEnvironment().environment
     if environment is not None:

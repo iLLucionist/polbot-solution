@@ -96,8 +96,8 @@ def test_rewrite_whose_calls_reported_no_tokens_has_none() -> None:
     assert rewrite_tokens(rewrite) is None
 
 
-def test_standalone_question_is_the_question_as_asked_without_a_rewrite() -> None:
-    assert new_turn().standalone_question == QUESTION
+def test_search_question_is_the_question_as_asked_without_a_rewrite() -> None:
+    assert new_turn().search_question == QUESTION
 
 
 def test_filter_category_of_a_stopped_rewrite_call_reaches_the_audit_event(

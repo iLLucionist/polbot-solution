@@ -55,6 +55,7 @@ def make_settings() -> Callable[..., Settings]:
     application = read_application_config(Path("config/application.yaml"))
     prompt: dict[str, Any] = {
         "grounded_prompt": Path("prompts/grounded-answer.md").read_text(encoding="utf-8"),
+        "conversation_prompt": Path("prompts/conversation-context.md").read_text(encoding="utf-8"),
         "rewrite_prompt": Path("prompts/rewrite-question.md").read_text(encoding="utf-8"),
     }
 

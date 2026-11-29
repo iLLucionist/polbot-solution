@@ -11,6 +11,9 @@ from polbot_contracts.audit_event import CitationCounts
 _NUMBERS = r"\d+(?:\s*,\s*\d+)*"
 _CITATION = re.compile(rf"\[({_NUMBERS})\]")
 
+# A citation with the spaces before it, so "twee maanden [1]." becomes "twee maanden.".
+_CITATION_AND_SPACES = re.compile(rf"[ \t]*{_CITATION.pattern}")
+
 # A sentence runs to . ! or ? before whitespace or the end of the line, and takes along the
 # citations right after it. "1.250" does not end a sentence; "art. 3" does.
 _SENTENCE = re.compile(rf"\S.*?(?:[.!?]+(?:\s*\[{_NUMBERS}\])*(?=\s|$)|$)")
@@ -42,6 +45,15 @@ def cited_numbers(text: str) -> frozenset[int]:
     for group in _CITATION.findall(text):
         numbers.update(int(number) for number in group.split(","))
     return frozenset(numbers)
+
+
+def without_citations(text: str) -> str:
+    """Return the text without its citation numbers, [n] and [n, m], and the spaces before them.
+
+    A session keeps an earlier answer this way: its numbers belonged to the fragments of that
+    turn, so none of them may reach a model again (design §5.5).
+    """
+    return _CITATION_AND_SPACES.sub("", text)
 
 
 def sentences(answer: str) -> tuple[str, ...]:

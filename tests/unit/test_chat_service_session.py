@@ -6,6 +6,7 @@ import pytest
 from tests.chat_turn import (
     ANSWER,
     HITS,
+    KEPT_ANSWER,
     PRINCIPAL,
     QUESTION,
     REWRITTEN,
@@ -28,7 +29,11 @@ from polbot.auth.access import AccessDenied
 from polbot.conversation.session import Session, Turn
 from polbot.generation.follow_up import FOLLOW_UP_MARKER
 from polbot.generation.generator import GenerationEvent
-from polbot.generation.grounded_prompt import prompt_version
+from polbot.generation.grounded_prompt import (
+    build_conversation_prompt,
+    build_prompt,
+    prompt_version,
+)
 from polbot.settings import Settings
 from polbot_contracts.audit_event import TokenCounts
 
@@ -76,9 +81,7 @@ def test_first_question_of_a_session_makes_no_rewrite_call(settings: Settings) -
     assert searched_questions(fakes) == [QUESTION]
 
 
-def test_follow_up_is_rewritten_and_search_and_model_get_the_rewritten_question(
-    settings: Settings,
-) -> None:
+def test_follow_up_is_searched_rewritten_and_answered_as_asked(settings: Settings) -> None:
     fakes = Fakes(conversations=store_with_session())
 
     ask(settings, fakes)
@@ -86,8 +89,54 @@ def test_follow_up_is_rewritten_and_search_and_model_get_the_rewritten_question(
     assert len(fakes.rewriter.prompts) == 1
     assert searched_questions(fakes) == [REWRITTEN]
     [prompt] = fakes.generator.prompts
-    assert REWRITTEN in prompt.message
-    assert FOLLOW_UP not in prompt.message
+    assert prompt.message.endswith(f"<question>\n{FOLLOW_UP}\n</question>")
+    assert REWRITTEN not in prompt.message
+
+
+def test_answer_model_gets_the_earlier_turns_of_the_session(settings: Settings) -> None:
+    fakes = Fakes(conversations=store_with_session())
+
+    ask(settings, fakes)
+
+    assert fakes.generator.prompts == [
+        build_conversation_prompt(
+            settings.grounded_prompt, settings.conversation_prompt, (EARLIER,), FOLLOW_UP, HITS
+        )
+    ]
+
+
+def test_first_question_of_a_session_gets_the_prompt_without_a_conversation(
+    settings: Settings,
+) -> None:
+    fakes = Fakes(conversations=FakeConversationStore())
+
+    ask(settings, fakes, QUESTION)
+
+    assert fakes.generator.prompts == [build_prompt(settings.grounded_prompt, QUESTION, HITS)]
+
+
+def test_first_question_after_an_expired_session_gets_the_prompt_without_a_conversation(
+    settings: Settings,
+) -> None:
+    fakes = Fakes(conversations=store_with_session(since=timedelta(minutes=20)))
+
+    ask(settings, fakes)
+
+    assert fakes.generator.prompts == [build_prompt(settings.grounded_prompt, FOLLOW_UP, HITS)]
+
+
+def test_suggested_question_is_answered_with_the_earlier_turns(settings: Settings) -> None:
+    turns = (Turn(QUESTION, KEPT_ANSWER, SUGGESTED),)
+    fakes = Fakes(conversations=store_with_session(turns=turns))
+
+    ask(settings, fakes, SUGGESTED[0])
+
+    assert fakes.rewriter.prompts == []
+    assert fakes.generator.prompts == [
+        build_conversation_prompt(
+            settings.grounded_prompt, settings.conversation_prompt, turns, SUGGESTED[0], HITS
+        )
+    ]
 
 
 def test_question_that_stands_alone_goes_on_as_asked(settings: Settings) -> None:
@@ -253,16 +302,27 @@ def test_session_keeps_the_answer_without_the_block_of_follow_up_questions(
     ask(settings, fakes, QUESTION)
 
     [kept] = only_written(store).turns
-    assert kept.answer == ANSWER
+    assert kept.answer == KEPT_ANSWER
 
 
-def test_session_keeps_the_standalone_question_of_a_follow_up(settings: Settings) -> None:
+def test_session_keeps_the_question_as_asked(settings: Settings) -> None:
     store = store_with_session()
     fakes = Fakes(conversations=store)
 
     ask(settings, fakes)
 
-    assert only_written(store).turns == (EARLIER, Turn(REWRITTEN, ANSWER))
+    assert only_written(store).turns == (EARLIER, Turn(FOLLOW_UP, KEPT_ANSWER))
+
+
+def test_session_keeps_the_answer_without_citation_numbers(settings: Settings) -> None:
+    store = FakeConversationStore()
+    answer = model_call("Twee maanden [1]. ", "Verlengen kan niet [1, 2][2].")
+    fakes = Fakes(generator=FakeGenerator(answer), conversations=store)
+
+    ask(settings, fakes, QUESTION)
+
+    [kept] = only_written(store).turns
+    assert kept.answer == "Twee maanden. Verlengen kan niet."
 
 
 def test_turn_without_an_answer_in_the_documents_is_kept_without_answer(
@@ -340,7 +400,7 @@ def test_session_keeps_at_most_the_configured_number_of_turns(make_settings: Mak
 
     ask(settings, fakes)
 
-    assert only_written(store).turns == (newer, Turn(REWRITTEN, ANSWER))
+    assert only_written(store).turns == (newer, Turn(FOLLOW_UP, KEPT_ANSWER))
 
 
 def test_session_time_is_the_time_of_the_question(settings: Settings) -> None:
@@ -430,5 +490,5 @@ def test_session_keeps_the_follow_up_questions_of_an_answer(settings: Settings) 
 
     ask(settings, fakes, QUESTION)
 
-    assert only_written(store).turns == (Turn(QUESTION, ANSWER, SUGGESTED),)
+    assert only_written(store).turns == (Turn(QUESTION, KEPT_ANSWER, SUGGESTED),)
     assert only_final(fakes).follow_up_questions == SUGGESTED

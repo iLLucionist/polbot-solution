@@ -1,4 +1,4 @@
-"""The session of a conversation: its turns, which serve only the rewrite step (design §5.5)."""
+"""The session of a conversation: its turns, for the rewrite and the answer (design §5.5)."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -9,10 +9,11 @@ from polbot_contracts.outcome import Outcome
 
 @dataclass(frozen=True)
 class Turn:
-    """One turn of a session: the standalone question and the answer as the user saw it.
+    """One turn of a session: the question as asked and the answer as the user saw it.
 
-    The answer is the answer text without the block of follow-up questions and without the
-    footer; None for a turn whose answer is not kept (design §5.5). `follow_up_questions`
+    The answer is the answer text without the block of follow-up questions, without the
+    footer and without its citation numbers, which belonged to the fragments of that turn;
+    None for a turn whose answer is not kept (design §5.5). `follow_up_questions`
     are the questions the channel offered under that answer; they serve only to recognise
     a suggested question and never reach a model.
     """
@@ -70,8 +71,9 @@ def turn_to_keep(
 ) -> Turn | None:
     """Return the turn the session keeps for this outcome, or None when it keeps none.
 
-    `answer` is the answer text as the user saw it: the caller has removed the block of
-    follow-up questions, and the footer is never part of it. `answered` keeps that answer
+    `question` is the question as asked. `answer` is the answer text as the user saw it,
+    without its citation numbers: the caller has removed those and the block of follow-up
+    questions, and the footer is never part of it. `answered` keeps that answer
     and the follow-up questions the channel got; `insufficient_information` keeps neither;
     a refused or failed turn says nothing about what the conversation is about (design §5.5).
     """

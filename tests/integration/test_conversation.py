@@ -286,6 +286,7 @@ def write_run(settings: Settings, name: str, turns: list[dict[str, Any]]) -> Pat
         "reasoning_effort": settings.reasoning_effort,
         "rewrite_reasoning_effort": settings.rewrite_reasoning_effort,
         "grounded_prompt_version": prompt_version(settings.grounded_prompt),
+        "conversation_prompt_version": prompt_version(settings.conversation_prompt),
         "rewrite_prompt_version": prompt_version(settings.rewrite_prompt),
         "question_as_read": settings.user_texts.question_as_read,
         "session_timeout_minutes": settings.session_timeout_minutes,
