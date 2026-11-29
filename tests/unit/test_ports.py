@@ -1,8 +1,10 @@
 import asyncio
+from datetime import UTC, datetime
 
 import pytest
 from tests.fakes.audit_sink import FakeAuditSink
 from tests.fakes.authorization_service import FakeAuthorizationService
+from tests.fakes.conversation_store import FakeConversationStore
 from tests.fakes.entitlement_resolver import FakeEntitlementResolver
 from tests.fakes.generator import FakeGenerator
 from tests.fakes.response_channel import FakeResponseChannel
@@ -16,6 +18,8 @@ from polbot.auth.access import (
     EntitlementResolver,
 )
 from polbot.auth.principal import Principal
+from polbot.conversation.session import Session
+from polbot.conversation.store import ConversationStore
 from polbot.generation.generator import (
     GenerationEnd,
     GenerationError,
@@ -164,3 +168,14 @@ def test_fake_response_channel_fails_on_the_operations_it_is_told() -> None:
 
     with pytest.raises(DeliveryError):
         asyncio.run(channel.send_final(FINAL))
+
+
+def test_fake_conversation_store_records_each_written_session() -> None:
+    fake = FakeConversationStore()
+    store: ConversationStore = fake
+    session = Session(turns=(), last_turn_at=datetime(2026, 11, 29, 9, 30, tzinfo=UTC))
+
+    asyncio.run(store.write("a:conversation-1", PRINCIPAL.object_id, session))
+
+    assert fake.writes == [("a:conversation-1", PRINCIPAL.object_id, session)]
+    assert asyncio.run(store.read("a:conversation-1", PRINCIPAL.object_id)) == session

@@ -101,6 +101,12 @@ class Settings(BaseSettings):
     # blijkt"). Its output limit is max_output_tokens.
     rewrite_reasoning_effort: ReasoningEffort
 
+    # The session of a conversation (design §5.5): off, or kept in the memory of the
+    # replica; how long it stays open after its last turn, and how many turns it keeps.
+    conversation_state: Literal["off", "memory"]
+    session_timeout_minutes: PositiveInt
+    conversation_state_turns: PositiveInt
+
     # Per environment: endpoints, names and the identity (design §12.1, §12.2). An empty
     # client ID would ask for a system-assigned identity, which gets no token (§6 keuze 7).
     search_endpoint: str

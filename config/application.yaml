@@ -64,6 +64,15 @@ embeddingDimensions: 3072
 rewriteModel: gpt-5.4-mini
 rewriteReasoningEffort: low
 
+# The session of a conversation (design §5.5). conversationState is "off" or memory:
+# with "off" every question is answered on its own; the builder turns it on only after
+# the trial in Teams (M0-C08 unit D). "off" is quoted: YAML reads a bare off as false.
+# A session expires sessionTimeoutMinutes after its last turn and keeps at most the
+# last conversationStateTurns turns.
+conversationState: "off"
+sessionTimeoutMinutes: 15
+conversationStateTurns: 6
+
 # Retrieval: candidates from Search, chunks passed to the model, and at most this
 # many chunks per source (design §5.2). Dutch analyzer on content and title (design §13.4).
 searchCandidates: 30

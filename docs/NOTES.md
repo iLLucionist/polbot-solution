@@ -57,6 +57,11 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   deployment is `rewriteDeploymentName` per omgeving en zonder die waarde `chatDeploymentName`. `rewriteModel` leest
   nog niemand. De uitvoergrens is `maxOutputTokens`. Het model antwoordt in JSON (Structured Outputs); is de vraag
   zonder het gesprek te begrijpen, dan geeft de code haar letterlijk terug.
+- De gesprekssessie (sinds C08 eenheid B; design §5.5): `conversationState` (`"off"` of `memory`, met aanhalingstekens
+  zoals `httpChatMode`; startwaarde `"off"`), `sessionTimeoutMinutes` (15) en `conversationStateTurns` (6) in
+  `config/application.yaml`. Een andere waarde van `conversationState` laat de start mislukken. Lokaal aanzetten zonder
+  het bestand te wijzigen: `CONVERSATION_STATE=memory`. Tot eenheid C leest `ChatService` de sessie nog niet: de
+  schakelaar verandert dan nog niets.
 - Bicep: `az bicep build --file infra/foundation.bicep` en `az bicep lint --file infra/foundation.bicep`, net zo voor
   `infra/app.bicep` en de modules; de linterregels staan in `infra/bicepconfig.json`. Een parameterbestand:
   `IMAGE_TAG=<tag> az bicep build-params --file infra/environments/sandbox.app.bicepparam --stdout`.

@@ -303,3 +303,34 @@ def test_limit_on_the_final_message_that_is_not_positive_refuses_start(
 ) -> None:
     with pytest.raises(ValidationError, match="final_message_timeout_seconds"):
         make_settings(final_message_timeout_seconds=0)
+
+
+def test_settings_read_the_conversation_session_from_application_yaml(
+    make_settings: Callable[..., Settings],
+) -> None:
+    settings = make_settings()
+
+    assert settings.conversation_state == "off"
+    assert settings.session_timeout_minutes == 15
+    assert settings.conversation_state_turns == 6
+
+
+def test_conversation_state_memory_is_accepted(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(conversation_state="memory")
+
+    assert settings.conversation_state == "memory"
+
+
+def test_unknown_conversation_state_refuses_start(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="conversation_state"):
+        make_settings(conversation_state="table")
+
+
+def test_timeout_of_zero_minutes_refuses_start(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="session_timeout_minutes"):
+        make_settings(session_timeout_minutes=0)
+
+
+def test_zero_session_turns_refuses_start(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="conversation_state_turns"):
+        make_settings(conversation_state_turns=0)
