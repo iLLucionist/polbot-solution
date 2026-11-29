@@ -74,10 +74,11 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   nog niemand. De uitvoergrens is `maxOutputTokens`. Het model antwoordt in JSON (Structured Outputs); is de vraag
   zonder het gesprek te begrijpen, dan geeft de code haar letterlijk terug.
 - De gesprekssessie (sinds C08 eenheid B; design §5.5): `conversationState` (`"off"` of `memory`, met aanhalingstekens
-  zoals `httpChatMode`; startwaarde `"off"`), `sessionTimeoutMinutes` (15) en `conversationStateTurns` (6) in
-  `config/application.yaml`. Een andere waarde van `conversationState` laat de start mislukken. Lokaal aanzetten zonder
-  het bestand te wijzigen: `CONVERSATION_STATE=memory`. Sinds eenheid C leest `ChatService` de sessie na de
-  statusupdate, herschrijft een vraag als de sessie al beurten heeft, en schrijft de sessie na de auditregel terug;
+  zoals `httpChatMode`; startwaarde `"off"`, sinds eenheid D `memory` voor de proef in Teams), `sessionTimeoutMinutes`
+  (15) en `conversationStateTurns` (6) in `config/application.yaml`. Een andere waarde van `conversationState` laat de
+  start mislukken. Lokaal uitzetten zonder het bestand te wijzigen: `CONVERSATION_STATE=off`. Sinds eenheid C leest
+  `ChatService` de sessie na de statusupdate, herschrijft een vraag als de sessie al beurten heeft, en schrijft de
+  sessie na de auditregel terug;
   alleen als het verzoek een `conversation_id` van het kanaal heeft (bij `/v1/chat`: het veld `conversation_id`).
   Is de sessie verlopen, dan staat `userTexts.newConversation` boven de voetregel of de melding. Met `"off"` maakt
   `main.py` geen store en verandert er niets aan een beurt. Sinds eenheid C2: een vraag die gelijk is aan een
@@ -88,7 +89,9 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   beurten van de sessie tussen `<conversation>` en `</conversation>`, en de vraag zoals gesteld, met achter de
   instructie de regels van `prompts/conversation-context.md`. Zonder beurten (met `"off"`, bij de eerste vraag van
   een sessie en na het verlopen ervan) is de prompt die van een losse vraag. De sessie bewaart de vraag zoals
-  gesteld en het antwoord zonder bronnummers; `userTexts.questionAsRead` is voorlopig "Ik zoek op:".
+  gesteld en het antwoord zonder bronnummers; `userTexts.questionAsRead` is "Ik zoek op:". Sinds eenheid D volgt het
+  welkomstbericht de stand: `userTexts.welcome` bij `"off"`, `userTexts.welcomeWithSession` bij `memory`. Die tekst en
+  `userTexts.newConversation` noemen de 15 minuten in woorden: verandert `sessionTimeoutMinutes`, dan veranderen zij mee.
 - Bicep: `az bicep build --file infra/foundation.bicep` en `az bicep lint --file infra/foundation.bicep`, net zo voor
   `infra/app.bicep` en de modules; de linterregels staan in `infra/bicepconfig.json`. Een parameterbestand:
   `IMAGE_TAG=<tag> az bicep build-params --file infra/environments/sandbox.app.bicepparam --stdout`.
@@ -118,7 +121,7 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   Teams SDK) staan altijd op WARNING. Per geslaagde auditregel in Blob logt de app `audit written: turn <id> in <n> ms`.
 - Tijdslimieten en welkomsttekst (sinds C05 eenheid B), in `config/application.yaml`: `turnTimeoutSeconds` (90) per turn,
   `finalMessageTimeoutSeconds` (45) voor het afsluitende bericht, en `userTexts.welcome`, de tekst die PolBot één keer
-  stuurt als de app wordt geïnstalleerd. Een andere waarde gaat met `deploy-app.ps1` mee in de image. Met de twee limieten
+  stuurt als de app wordt geïnstalleerd (met `conversationState: memory` is dat `userTexts.welcomeWithSession`). Een andere waarde gaat met `deploy-app.ps1` mee in de image. Met de twee limieten
   verandert ook de grace period van de Container App: `app.bicep` rekent haar uit.
 - `/v1/chat` in de dev-stand (sinds C04 eenheid F; design §5.2): start de app met
   `ENVIRONMENT=sandbox HTTP_CHAT_MODE=dev ALLOWED_CHANNELS='["teams_personal","http"]' uv run uvicorn polbot.main:create_app_from_environment --factory --port 8000`.

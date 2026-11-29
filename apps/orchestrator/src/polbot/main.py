@@ -128,7 +128,7 @@ def build_teams_app(
         {},
         tasks,
     )
-    on_install = create_install_handler(settings.user_texts.welcome)
+    on_install = create_install_handler(settings.welcome_text)
     return create_teams_app(api, on_message, on_install)
 
 

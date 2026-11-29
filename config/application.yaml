@@ -65,11 +65,12 @@ rewriteModel: gpt-5.4-mini
 rewriteReasoningEffort: low
 
 # The session of a conversation (design §5.5). conversationState is "off" or memory:
-# with "off" every question is answered on its own; the builder turns it on only after
-# the trial in Teams (M0-C08 unit D). "off" is quoted: YAML reads a bare off as false.
-# A session expires sessionTimeoutMinutes after its last turn and keeps at most the
-# last conversationStateTurns turns.
-conversationState: "off"
+# with "off" every question is answered on its own. memory since M0-C08 unit D, for the
+# trial in Teams; if it does not convince, it goes back to "off" (quoted: YAML reads a
+# bare off as false). A session expires sessionTimeoutMinutes after its last turn and
+# keeps at most the last conversationStateTurns turns. The texts welcomeWithSession and
+# newConversation name the timeout in words: change them with it.
+conversationState: memory
 sessionTimeoutMinutes: 15
 conversationStateTurns: 6
 
@@ -87,7 +88,8 @@ chunkOverlapPercent: 10
 # Texts the user sees, in Dutch: content, not code (design §5.3, §5.4). One per case
 # that needs its own text; insufficientInformation serves both zero hits and the sentinel.
 # A status update is at most 1,000 characters in Teams (design §6, keuze 2).
-# welcome is sent once, when the app is installed (design §5.4 point 6).
+# A welcome is sent once, when the app is installed (design §5.4 point 6): welcome with
+# conversationState "off", welcomeWithSession with memory (design §5.5).
 userTexts:
   welcome: >-
     Hallo, ik ben PolBot. Ik beantwoord vragen over de beleidsdocumenten. Mijn antwoorden
@@ -95,6 +97,12 @@ userTexts:
     document zelf via de bron onder het antwoord. Ik beantwoord iedere vraag los van de
     vorige; stel dus steeds een volledige vraag. Je vraag, het antwoord en wie de vraag
     stelde worden vastgelegd.
+  welcomeWithSession: >-
+    Hallo, ik ben PolBot. Ik beantwoord vragen over de beleidsdocumenten. Mijn antwoorden
+    zijn gegenereerd door AI: de brontekst is leidend, dus controleer bij twijfel het
+    document zelf via de bron onder het antwoord. In een gesprek onthoud ik je eerdere
+    vragen, tot je 15 minuten niets hebt gevraagd; daarna begint een nieuw gesprek. Je
+    vraag, het antwoord en wie de vraag stelde worden vastgelegd.
   status: "Ik zoek in de beleidsdocumenten…"
   footer: "De brontekst is leidend; controleer bij twijfel het document zelf."
   insufficientInformation: "De beleidsdocumenten geven geen antwoord op deze vraag."
@@ -116,8 +124,10 @@ userTexts:
     Het antwoord werd te lang en is niet afgemaakt. Stel een kortere of meer gerichte vraag.
   # Shown above the footer or the notice when a question starts a new session after an
   # expired one (design §5.5). Only with conversationState memory.
-  newConversation: "Dit is een nieuw gesprek: je eerdere vragen tellen niet meer mee."
+  newConversation: >-
+    We zijn een nieuw gesprek begonnen, omdat je 15 minuten niets hebt gevraagd. Je
+    eerdere vragen tellen niet meer mee.
   # Shown before the answer when PolBot searches with another question than the one asked
   # (design §5.5); the search question follows it. The answer model gets the question as
-  # asked. Only with conversationState memory. Provisional until unit D of M0-C08.
+  # asked. Only with conversationState memory.
   questionAsRead: "Ik zoek op:"

@@ -31,11 +31,16 @@ LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
 
 class UserTexts(BaseModel):
-    """The Dutch texts a user sees: the welcome, and one per case of design §5.3 that needs one."""
+    """The Dutch texts a user sees: the welcome, and one per case of design §5.3 that needs one.
+
+    There are two welcome texts: `welcome` says that every question stands alone, and
+    `welcome_with_session` says how long PolBot remembers a conversation (design §5.5).
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     welcome: str = Field(min_length=1)
+    welcome_with_session: str = Field(min_length=1)
     status: str = Field(min_length=1)
     footer: str = Field(min_length=1)
     insufficient_information: str = Field(min_length=1)
@@ -147,6 +152,13 @@ class Settings(BaseSettings):
         Design §5.5: while `rewriteModel` is the chat model, it is the same deployment.
         """
         return self.rewrite_deployment_name or self.chat_deployment_name
+
+    @property
+    def welcome_text(self) -> str:
+        """Return the welcome text that fits `conversationState` (design §5.5)."""
+        if self.conversation_state == "memory":
+            return self.user_texts.welcome_with_session
+        return self.user_texts.welcome
 
     @model_validator(mode="after")
     def refuse_dev_chat_mode_in_container_app(self) -> Self:

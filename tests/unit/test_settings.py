@@ -323,7 +323,7 @@ def test_settings_read_the_conversation_session_from_application_yaml(
 ) -> None:
     settings = make_settings()
 
-    assert settings.conversation_state == "off"
+    assert settings.conversation_state == "memory"
     assert settings.session_timeout_minutes == 15
     assert settings.conversation_state_turns == 6
 
@@ -333,7 +333,10 @@ def test_settings_read_the_line_about_a_new_conversation(
 ) -> None:
     line = make_settings().user_texts.new_conversation
 
-    assert line == "Dit is een nieuw gesprek: je eerdere vragen tellen niet meer mee."
+    assert line == (
+        "We zijn een nieuw gesprek begonnen, omdat je 15 minuten niets hebt gevraagd."
+        " Je eerdere vragen tellen niet meer mee."
+    )
 
 
 def test_settings_read_the_text_before_a_question_as_read(
@@ -342,6 +345,28 @@ def test_settings_read_the_text_before_a_question_as_read(
     text = make_settings().user_texts.question_as_read
 
     assert text == "Ik zoek op:"
+
+
+def test_welcome_says_each_question_stands_alone_when_conversation_state_is_off(
+    make_settings: Callable[..., Settings],
+) -> None:
+    settings = make_settings(conversation_state="off")
+
+    welcome = settings.welcome_text
+
+    assert welcome == settings.user_texts.welcome
+    assert "iedere vraag los" in welcome
+
+
+def test_welcome_names_the_session_when_conversation_state_is_memory(
+    make_settings: Callable[..., Settings],
+) -> None:
+    settings = make_settings(conversation_state="memory")
+
+    welcome = settings.welcome_text
+
+    assert welcome == settings.user_texts.welcome_with_session
+    assert "15 minuten" in welcome
 
 
 def test_conversation_state_memory_is_accepted(make_settings: Callable[..., Settings]) -> None:
