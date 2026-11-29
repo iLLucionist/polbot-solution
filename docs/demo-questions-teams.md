@@ -20,7 +20,7 @@ het account van de bouwer. Daarna zijn vijf vervolgknoppen aangeklikt (21:45–2
 | Image | `6794f87`; `main` stond op `0bae147`. Sinds de image zijn alleen `ContainerAppReadiness.psm1`, zijn test en `CLAUDE.md` gewijzigd, geen code van de app |
 | Model | `gpt-5.4-mini` |
 | Prompt | `accce19a4664` |
-| Index en corpus | `polbot-corpus`, corpuscommit `12c5cc8` |
+| Index en corpus | `polbot-corpus`, corpuscommit `12c5cc8` (de commit van vóór de verse geschiedenis van M0-C17 eenheid D) |
 | `conversationState` | `off`: iedere vraag is op zichzelf beantwoord |
 
 De PBI vroeg eerst om Teams desktop, door de bouwer. De bouwer koos op 28 november

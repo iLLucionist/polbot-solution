@@ -5,7 +5,10 @@
 # follow-up (M0-C08).
 #
 # The questions, the sources and the key points are content, so they are Dutch.
-# The answers were looked up in polbot-source-corpus at commit 12c5cc8.
+# The answers hold for polbot-source-corpus at commit ee7b973. They were looked up at
+# 12c5cc8, the commit before its fresh history (M0-C17 unit D). Between the two only the
+# preamble of the cao and the source sections at the end of the three documents differ
+# (the name of an organisation and three source lines); no expected source points there.
 #
 # Per question:
 #   number              the number of the question in the builder's draft
