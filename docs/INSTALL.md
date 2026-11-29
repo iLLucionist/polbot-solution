@@ -2,7 +2,7 @@
 title: PolBot – installatieplan
 doel: De kortste route waarlangs iemand PolBot in een eigen tenant uitrolt, met per stap wat er staat en wat nog gebouwd moet worden
 bijgewerkt: 2026-11-29
-design_version: "0.59"
+design_version: "0.60"
 status: work in progress, nog niet gebruiken
 ---
 
