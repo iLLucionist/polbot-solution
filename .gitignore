@@ -6,6 +6,9 @@
 config/environments/*.yaml
 !config/environments/example.yaml
 
+# Private notes: values of this one environment that stay out of the public text (design §8)
+docs/NOTES_PRIVATE.md
+
 # Generated
 infra/.generated/
 build/

@@ -1,7 +1,7 @@
 ---
 title: PolBot solution – notities van de bouwer
 doel: Commando's om te bouwen, uit te rollen en te beheren, om op te zoeken
-bijgewerkt: 2026-11-28
+bijgewerkt: 2026-11-29
 ---
 
 # Notities bij de implementatie
@@ -30,9 +30,15 @@ Het bestand van de hoofdcheckout is het enige waarin scripts schrijven: draai `i
 maak haar opnieuw na een wijziging.
 - Een worktree die Claude Code aanmaakt, krijgt de kopie vanzelf, door de regel in `.worktreeinclude`.
 - Een worktree die je met de hand maakt (`git worktree add`): vanuit de root van die worktree, in `pwsh`,
-  `Copy-Item "$(Split-Path (git rev-parse --path-format=absolute --git-common-dir))/config/environments/sandbox.yaml" config/environments/`.
+  `$main = Split-Path (git rev-parse --path-format=absolute --git-common-dir)`, dan
+  `Copy-Item "$main/config/environments/sandbox.yaml" config/environments/` en `Copy-Item "$main/docs/NOTES_PRIVATE.md" docs/`.
 - Alleen compileren, zonder omgeving: kopieer `config/environments/example.yaml` naar
   `config/environments/sandbox.yaml`. Uitrollen kan daarmee niet.
+
+`docs/NOTES_PRIVATE.md` is lokaal en staat niet in Git (design §8): daar staat wat deze ene omgeving
+heeft en niet in een openbaar bestand hoort, zoals een volledig adres of een berekend achtervoegsel. Het
+mag leeg zijn: de commando's hieronder lezen zulke waarden uit de outputs van de uitrol. Het staat in de
+hoofdcheckout; een worktree krijgt een kopie via `.worktreeinclude`, of met het commando hierboven.
 
 `switch-region.ps1` weigert te starten zolang de resourcegroep een Container App bevat:
 het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
@@ -141,8 +147,9 @@ Vooraf: `az login`, en de foundation is uitgerold (de namen komen uit haar outpu
   en controleert dat het aantal documenten gelijk is aan het aantal chunks. Een geweigerde aanroep (401 of 403) probeert
   het tot tien keer, een minuut na elkaar. Aanmelden met `DefaultAzureCredential`, lokaal dus de `az login`.
 - Zolang `index` loopt, is de index leeg of half gevuld: een vraag aan de bot geeft dan geen of een onvolledig antwoord.
-- Aantal documenten: `az rest --method get --url "https://<resource>.search.windows.net/indexes/polbot-corpus/docs/\$count?api-version=2026-10-01" --resource https://search.azure.com`.
-- Een testvraag met de security filter: `az rest --method post --url "https://<resource>.search.windows.net/indexes/polbot-corpus/docs/search?api-version=2026-10-01" --resource https://search.azure.com --headers Content-Type=application/json --body "{\"search\": \"proeftijd\", \"filter\": \"access/any(a: search.in(a, 'all-employees'))\", \"select\": \"id,title,section\", \"top\": 3}" --query "value[].{id:id, titel:title, sectie:section}" -o table`.
+- Het adres van Search, voor de twee commando's hieronder: `SEARCH=$(az deployment group show --name foundation --resource-group rg-polbot-poc-neu-01 --query properties.outputs.searchEndpoint.value -o tsv)`.
+- Aantal documenten: `az rest --method get --url "$SEARCH/indexes/polbot-corpus/docs/\$count?api-version=2026-10-01" --resource https://search.azure.com`.
+- Een testvraag met de security filter: `az rest --method post --url "$SEARCH/indexes/polbot-corpus/docs/search?api-version=2026-10-01" --resource https://search.azure.com --headers Content-Type=application/json --body "{\"search\": \"proeftijd\", \"filter\": \"access/any(a: search.in(a, 'all-employees'))\", \"select\": \"id,title,section\", \"top\": 3}" --query "value[].{id:id, titel:title, sectie:section}" -o table`.
 
 ## Container-runtime installeren (eenmalig, Colima)
 - `brew install colima docker docker-buildx`: de Linux-VM met de Docker-engine,
@@ -261,10 +268,11 @@ Vooraf: `az login`, en de foundation is uitgerold (de namen komen uit haar outpu
   (manifest en lagen, geen losse bestanden).
 
 ## Registry
-- Tags: `az acr repository show-tags --name crpolbotpocneu01<suffix> --repository orchestrator --orderby time_desc -o table`
-- Builds: `az acr task list-runs --registry crpolbotpocneu01<suffix> --top 5 -o table`
-- Log van een build: `az acr task logs --registry crpolbotpocneu01<suffix> --run-id <run-id>`
-- Een image weg: `az acr repository delete --name crpolbotpocneu01<suffix> --image orchestrator:<tag> --yes`
+- De naam van de registry: `REGISTRY=$(az deployment group show --name foundation --resource-group rg-polbot-poc-neu-01 --query properties.outputs.registryName.value -o tsv)`.
+- Tags: `az acr repository show-tags --name $REGISTRY --repository orchestrator --orderby time_desc -o table`
+- Builds: `az acr task list-runs --registry $REGISTRY --top 5 -o table`
+- Log van een build: `az acr task logs --registry $REGISTRY --run-id <run-id>`
+- Een image weg: `az acr repository delete --name $REGISTRY --image orchestrator:<tag> --yes`
 
 ## Bot-registratie en secret (C00 eenheid D, eenmalig per omgeving; design §4.1, §12.4)
 Vooraf: `teams login` en `az login` op dezelfde tenant (`teams status`), en de app is één keer uitgerold.
@@ -292,7 +300,8 @@ Vooraf: `teams login` en `az login` op dezelfde tenant (`teams status`), en de a
   Hetzelfde script bij rouleren en na een teardown.
 - Daarna `deploy-app.ps1` draaien. `config/environments/sandbox.yaml` staat niet in Git: bewaar het, want met een
   lege `botClientId` registreert een volgende run van `register-bot.ps1` een tweede bot.
-- Vervaldatum van het secret, voor N-02: `az ad app credential list --id <botClientId> --query "[].endDateTime" -o tsv`
+- Vervaldatum van het secret: `az ad app credential list --id <botClientId> --query "[].endDateTime" -o tsv`.
+  Noteer de datum in `docs/NOTES_PRIVATE.md` van `polbot-design` (N-02; design §8), niet in een bestand in Git.
 - Installatielink opnieuw: `teams app get <teamsAppId> --install-link`
 - Terug: `az bot delete --name <botClientId> --resource-group rg-polbot-poc-neu-01`, `az ad app delete --id <botClientId>`,
   de Teams-app verwijderen in de Developer Portal (de CLI kan dat niet), en `botClientId` en `teamsAppId` weer leeg maken.
