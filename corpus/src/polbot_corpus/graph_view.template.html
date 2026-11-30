@@ -246,7 +246,7 @@
     'https://esm.sh/three@0.187.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 
   const data = __DATA__;
-  const world = __SCENE__;
+  const world = __WORLD__;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // A selection is what lights up: its node IDs and a test for the references it names.
   const state = { crossOnly: false, hover: null, selection: null, list: null };
@@ -563,8 +563,9 @@
   };
 
   // A list opens in the panel at the height of what it replaces, the most connected first;
-  // a click on its count again closes it.
+  // a click on its count again closes it. A change of list ends the selection of the last one.
   function toggleList(key) {
+    clearSelection();
     const room = switches.hidden ? listing.offsetHeight : switches.offsetHeight;
     state.list = state.list === key ? null : key;
     for (const button of statButtons) {
@@ -654,7 +655,8 @@
   // The composer's buffers were made before the canvas had a size; set it after adding the pass,
   // or the glow has an empty framebuffer and nothing draws.
   const composer = graph.postProcessingComposer();
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.4, 0.35));
+  const size = new THREE.Vector2(innerWidth, innerHeight);
+  composer.addPass(new UnrealBloomPass(size, world.bloomStrength, 0.4, world.bloomThreshold));
   composer.setSize(innerWidth, innerHeight);
 
   // The camera: fly in from far away, then circle slowly until someone takes over. It zooms to

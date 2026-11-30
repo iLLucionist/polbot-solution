@@ -18,7 +18,7 @@ DOCUMENT_COLOURS = PURPLE_NIGHT.document_colours
 CROSS_COLOURS = PURPLE_NIGHT.cross_colours
 
 TEMPLATE = (
-    "<style>:root { __THEME_CSS__ }</style><script>const world = __SCENE__;</script>"
+    "<style>:root { __THEME_CSS__ }</style><script>const world = __WORLD__;</script>"
     "<b>__COUNT__</b><b>__CROSS__</b><b>__SECTIONS__</b><b>__DOCUMENT_COUNT__</b>"
     "<i>__COMMIT__</i><ul>__DOCUMENTS__</ul><ul>__LEGEND__</ul>"
     "<script>const data = __DATA__;</script>"
@@ -185,6 +185,12 @@ def test_style_sets_the_colours_of_the_page() -> None:
     assert "--accent: 75, 165, 82;" in page
     assert '"gridCentre": "#4ba552"' in page
     assert POLBOT.cross_colours[0] in page
+
+
+def test_style_sets_the_glow_of_the_world() -> None:
+    page = render_page(make_graph(), TEMPLATE, POLBOT)
+
+    assert '"bloomStrength": 0.6, "bloomThreshold": 0.15' in page
 
 
 def test_page_takes_the_polbot_style_without_the_option(tmp_path: Path) -> None:

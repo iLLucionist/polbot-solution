@@ -286,7 +286,7 @@ def page_values(graph: Graph, theme: Theme) -> dict[str, str]:
     document_items, pair_items = legend_html(document_nodes, pairs, colours, pair_hues)
     return {
         "__THEME_CSS__": theme_css(theme.page),
-        "__SCENE__": json.dumps(theme.scene.model_dump(by_alias=True)),
+        "__WORLD__": json.dumps(theme.world.model_dump(by_alias=True)),
         "__DATA__": json.dumps(data, ensure_ascii=False).replace("</", "<\\/"),
         "__COMMIT__": escape(graph.corpus_commit[:8]),
         "__COUNT__": str(pairs.total()),
