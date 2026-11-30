@@ -2,7 +2,11 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
+from typing import cast
 
+import pytest
+
+from polbot_contracts.chunk import Chunk
 from polbot_contracts.graph import Edge, Evidence, Graph, Node
 from polbot_corpus.graph_view import (
     document_of,
@@ -12,6 +16,7 @@ from polbot_corpus.graph_view import (
     view_links,
     view_nodes,
 )
+from polbot_corpus.graph_view_texts import ViewChunk
 from polbot_corpus.graph_view_themes import POLBOT, PURPLE_NIGHT
 
 DOCUMENT_COLOURS = PURPLE_NIGHT.document_colours
@@ -53,10 +58,33 @@ def make_graph(*references: Edge) -> Graph:
     )
 
 
-def page_data(page: str) -> dict[str, list[dict[str, object]]]:
+def page_data(page: str) -> dict[str, object]:
     match = re.search(r"const data = (.*);</script>", page)
     assert match is not None
     return json.loads(match.group(1).replace("<\\/", "</"))
+
+
+def page_links(page: str) -> list[dict[str, object]]:
+    return cast(list[dict[str, object]], page_data(page)["links"])
+
+
+def write_build(folder: Path, graph: Graph, commit: str = "ee7b973c0000") -> list[str]:
+    """Write graph.json and a corpus.jsonl of one chunk; return the options that read them."""
+    chunk = Chunk(
+        id="sabbatical-1",
+        source_id="sabbatical",
+        title="MKZ Sabbaticalregeling 2027–2029",
+        section=None,
+        page=None,
+        content="Tekst.",
+        source_url=None,
+        source_file="sabbatical/sabbatical.docx",
+        access=("all-employees",),
+        corpus_commit=commit,
+    )
+    (folder / "graph.json").write_text(graph.model_dump_json(), encoding="utf-8")
+    (folder / "corpus.jsonl").write_text(chunk.model_dump_json() + "\n", encoding="utf-8")
+    return ["--in", str(folder / "graph.json"), "--corpus", str(folder / "corpus.jsonl")]
 
 
 def test_every_node_reaches_its_document() -> None:
@@ -134,7 +162,7 @@ def test_page_counts_the_references_and_those_across() -> None:
         reference("cao-s1", "cao-h7"),
     )
 
-    page = render_page(graph, TEMPLATE, PURPLE_NIGHT)
+    page = render_page(graph, TEMPLATE, PURPLE_NIGHT, {})
 
     assert "<b>3</b><b>2</b><b>2</b><b>2</b><i>ee7b973c</i>" in page
     assert "sabbatical → cao <b>2</b>" in page
@@ -143,10 +171,10 @@ def test_page_counts_the_references_and_those_across() -> None:
 def test_closing_script_tag_in_a_label_cannot_end_the_script() -> None:
     graph = make_graph(reference("sabbatical-s1", "cao-s1", words="</script><b>artikel 7.1"))
 
-    page = render_page(graph, TEMPLATE, PURPLE_NIGHT)
+    page = render_page(graph, TEMPLATE, PURPLE_NIGHT, {})
 
     assert page.count("</script>") == 2
-    words = [link["words"] for link in page_data(page)["links"] if link["kind"] == "refers_to"]
+    words = [link["words"] for link in page_links(page) if link["kind"] == "refers_to"]
     assert words == [["</script><b>artikel 7.1"]]
 
 
@@ -158,18 +186,17 @@ def test_other_kinds_are_left_out() -> None:
         update={"nodes": (*graph.nodes, concept), "edges": (*graph.edges, about)}
     )
 
-    data = page_data(render_page(graph, TEMPLATE, PURPLE_NIGHT))
+    page = render_page(graph, TEMPLATE, PURPLE_NIGHT, {})
 
-    assert "c-sabbatical" not in {node["id"] for node in data["nodes"]}
-    assert {link["kind"] for link in data["links"]} == {"part_of", "refers_to"}
+    assert "c-sabbatical" not in str(page_data(page)["nodes"])
+    assert {link["kind"] for link in page_links(page)} == {"part_of", "refers_to"}
 
 
 def test_tool_writes_the_page(tmp_path: Path) -> None:
-    graph_file = tmp_path / "graph.json"
-    graph_file.write_text(make_graph(reference("sabbatical-s1", "cao-s1")).model_dump_json())
+    options = write_build(tmp_path, make_graph(reference("sabbatical-s1", "cao-s1")))
     out = tmp_path / "build" / "graph-view.html"
 
-    code = main(["--in", str(graph_file), "--out", str(out)])
+    code = main([*options, "--out", str(out)])
 
     page = out.read_text(encoding="utf-8")
     assert code == 0
@@ -180,7 +207,7 @@ def test_tool_writes_the_page(tmp_path: Path) -> None:
 def test_style_sets_the_colours_of_the_page() -> None:
     graph = make_graph(reference("sabbatical-s1", "cao-s1"))
 
-    page = render_page(graph, TEMPLATE, POLBOT)
+    page = render_page(graph, TEMPLATE, POLBOT, {})
 
     assert "--accent: 75, 165, 82;" in page
     assert '"gridCentre": "#4ba552"' in page
@@ -188,35 +215,83 @@ def test_style_sets_the_colours_of_the_page() -> None:
 
 
 def test_style_sets_the_glow_of_the_world() -> None:
-    page = render_page(make_graph(), TEMPLATE, POLBOT)
+    page = render_page(make_graph(), TEMPLATE, POLBOT, {})
 
     assert '"bloomStrength": 0.6, "bloomThreshold": 0.15' in page
 
 
 def test_page_takes_the_polbot_style_without_the_option(tmp_path: Path) -> None:
-    graph_file = tmp_path / "graph.json"
-    graph_file.write_text(make_graph().model_dump_json())
+    options = write_build(tmp_path, make_graph())
     out = tmp_path / "graph-view.html"
 
-    main(["--in", str(graph_file), "--out", str(out)])
+    main([*options, "--out", str(out)])
 
     assert "--accent: 75, 165, 82;" in out.read_text(encoding="utf-8")
 
 
 def test_style_option_picks_purple_night(tmp_path: Path) -> None:
-    graph_file = tmp_path / "graph.json"
-    graph_file.write_text(make_graph().model_dump_json())
+    options = write_build(tmp_path, make_graph())
     out = tmp_path / "graph-view.html"
 
-    main(["--in", str(graph_file), "--out", str(out), "--style", "purple-night"])
+    main([*options, "--out", str(out), "--style", "purple-night"])
 
     assert "--accent: 76, 201, 240;" in out.read_text(encoding="utf-8")
 
 
 def test_missing_graph_file_exits_with_one(tmp_path: Path) -> None:
     out = tmp_path / "graph-view.html"
+    corpus = str(tmp_path / "corpus.jsonl")
 
-    code = main(["--in", str(tmp_path / "graph.json"), "--out", str(out)])
+    code = main(["--in", str(tmp_path / "graph.json"), "--corpus", corpus, "--out", str(out)])
 
     assert code == 1
     assert not out.exists()
+
+
+def test_broken_corpus_file_exits_with_one_without_quoting_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    options = write_build(tmp_path, make_graph())
+    (tmp_path / "corpus.jsonl").write_text('{"id": "sabbatical-1", "content": "geheime tekst"}\n')
+
+    code = main([*options, "--out", str(tmp_path / "graph-view.html")])
+
+    assert code == 1
+    assert "geheime tekst" not in capsys.readouterr().err
+
+
+def test_corpus_of_another_build_exits_with_one(tmp_path: Path) -> None:
+    options = write_build(tmp_path, make_graph(), commit="12c5cc8")
+    out = tmp_path / "graph-view.html"
+
+    code = main([*options, "--out", str(out)])
+
+    assert code == 1
+    assert not out.exists()
+
+
+def test_reference_carries_the_chunks_of_its_evidence() -> None:
+    graph = make_graph(reference("sabbatical-s1", "cao-s1"))
+    hues = {("sabbatical", "cao"): CROSS_COLOURS[0]}
+
+    links = view_links(graph, document_of(graph), hues, PURPLE_NIGHT.structure_colour)
+
+    assert [link.chunks for link in links if link.kind == "refers_to"] == [("sabbatical-s1-chunk",)]
+
+
+def test_page_holds_the_texts_of_the_sections() -> None:
+    texts = {"sabbatical-s1": (ViewChunk(id="sabbatical-4", text="De werknemer keert terug."),)}
+
+    page = render_page(make_graph(), TEMPLATE, PURPLE_NIGHT, texts)
+
+    assert page_data(page)["texts"] == {
+        "sabbatical-s1": [{"id": "sabbatical-4", "text": "De werknemer keert terug."}]
+    }
+
+
+def test_closing_script_tag_in_a_chunk_text_cannot_end_the_script() -> None:
+    texts = {"sabbatical-s1": (ViewChunk(id="sabbatical-4", text="zie </script> hier"),)}
+
+    page = render_page(make_graph(), TEMPLATE, PURPLE_NIGHT, texts)
+
+    assert page.count("</script>") == 2

@@ -154,10 +154,11 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
 - Chunkgrootte en overlap komen uit `config/application.yaml` (`chunkSizeTokens`, `chunkOverlapPercent`),
   gemeten met `tiktoken` (`cl100k_base`). Buiten de root van de repository: `--config <pad>`. Die codering downloadt `tiktoken` bij de eerste `build` eenmalig.
 - De corpuscommit is de `HEAD` van de corpusrepository: commit daar vóór een build.
-- De pagina van de verwijzingen (C18 eenheid S): `uv run python -m polbot_corpus.graph_view --in build/graph.json --out build/graph-view.html`,
+- De pagina van de verwijzingen (C18 eenheid S): `uv run python -m polbot_corpus.graph_view --in build/graph.json --corpus build/corpus.jsonl --out build/graph-view.html`,
   dan `open build/graph-view.html`. Een statische pagina in 3D, zonder server; de bibliotheek komt van esm.sh,
   dus de browser heeft netwerk nodig. `graph.json` komt van `uv run python -m polbot_corpus.graph_build --in build/corpus.jsonl --out build/graph.json --stop-after structure`;
-  draai beide opnieuw na een nieuwe corpus-build. De pagina bevat corpustekst: alleen onder `build/`, nooit in Git.
+  draai beide opnieuw na een nieuwe corpus-build. De pagina bevat de hele tekst van het corpus (de detailkaart, eenheid S3):
+  alleen onder `build/`, nooit in Git, en niet doorsturen.
   `--style polbot` (zonder de optie) of `--style purple-night` kiest de kleuren; de stijlen staan in `graph_view_themes.py` (C18 eenheid S2).
 
 ## De bronnen publiceren en de index bouwen (sinds C03 eenheid B; design §13.2, §13.7)

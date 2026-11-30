@@ -1,7 +1,8 @@
 """Write a static HTML page that draws the reference graph of a corpus build (M0-C18 unit S).
 
-Run as `python -m polbot_corpus.graph_view --in build/graph.json --out build/graph-view.html`,
-with `--style` for a colour style of `graph_view_themes.py`. The page draws documents,
+Run as `python -m polbot_corpus.graph_view --in build/graph.json --corpus build/corpus.jsonl
+--out build/graph-view.html`, with `--style` for a colour style of `graph_view_themes.py`.
+The corpus file gives the texts of the sections for the detail card. The page draws documents,
 chapters and sections as a 3D network with their `refers_to` edges; its look and behaviour
 live in `graph_view.template.html`, this module fills in the data and the colours. The page
 holds corpus text, so it belongs under `build/` and never in Git.
@@ -18,10 +19,12 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from polbot_contracts.graph import Edge, Graph, Node
+from polbot_corpus.graph_view_texts import ViewChunk, section_texts
 from polbot_corpus.graph_view_themes import DEFAULT_STYLE, THEMES, PageColours, Theme
+from polbot_corpus.indexing import read_chunks
 
 TEMPLATE = "graph_view.template.html"
 
@@ -48,7 +51,10 @@ class ViewNode(BaseModel):
 
 
 class ViewLink(BaseModel):
-    """One link as the page draws it; only a reference has a hue, a hover text and words."""
+    """One link as the page draws it; only a reference has a hue, a hover text and evidence.
+
+    `words` and `chunks` are the evidence of a reference: its words and the chunk of each.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -60,6 +66,7 @@ class ViewLink(BaseModel):
     hue: str = ""
     tip: str = ""
     words: tuple[str, ...] = ()
+    chunks: tuple[str, ...] = ()
 
 
 def drawn_part(graph: Graph) -> Graph:
@@ -222,6 +229,7 @@ def reference_link(
         hue=hue,
         tip=as_html(edge_tip(edge, labels)),
         words=tuple(evidence.words for evidence in edge.evidence),
+        chunks=tuple(evidence.chunk_id for evidence in edge.evidence),
     )
 
 
@@ -267,8 +275,13 @@ def legend_html(
     return document_items, pair_items
 
 
-def page_values(graph: Graph, theme: Theme) -> dict[str, str]:
-    """Return the value of every placeholder of the template for a graph in a style."""
+def page_values(
+    graph: Graph, theme: Theme, texts: Mapping[str, Sequence[ViewChunk]]
+) -> dict[str, str]:
+    """Return the value of every placeholder of the template for a graph in a style.
+
+    `texts` holds per section its chunks, for the detail card.
+    """
     # What the page draws, with a colour per document and per pair of documents.
     shown = drawn_part(graph)
     documents = document_of(shown)
@@ -279,9 +292,13 @@ def page_values(graph: Graph, theme: Theme) -> dict[str, str]:
 
     # The data sits inside a <script>; "</" must not close it early.
     links = view_links(shown, documents, pair_hues, theme.structure_colour)
+    chunk_rows: dict[str, list[dict[str, str]]] = {}
+    for section, chunks in texts.items():
+        chunk_rows[section] = [chunk.model_dump() for chunk in chunks]
     data = {
         "nodes": [node.model_dump() for node in view_nodes(shown, documents, colours)],
         "links": [link.model_dump() for link in links],
+        "texts": chunk_rows,
     }
     document_items, pair_items = legend_html(document_nodes, pairs, colours, pair_hues)
     return {
@@ -298,12 +315,14 @@ def page_values(graph: Graph, theme: Theme) -> dict[str, str]:
     }
 
 
-def render_page(graph: Graph, template: str, theme: Theme) -> str:
+def render_page(
+    graph: Graph, template: str, theme: Theme, texts: Mapping[str, Sequence[ViewChunk]]
+) -> str:
     """Return the template with every placeholder filled in for the graph, in the style.
 
     One pass over the template, so a value that holds a placeholder's name stays as it is.
     """
-    values = page_values(graph, theme)
+    values = page_values(graph, theme, texts)
     return re.sub(r"__[A-Z_]+?__", lambda match: values[match.group(0)], template)
 
 
@@ -311,28 +330,48 @@ def parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     """Return the options of the page from the command line."""
     parser = argparse.ArgumentParser(prog="python -m polbot_corpus.graph_view")
     parser.add_argument("--in", dest="graph_file", type=Path, required=True, help="graph.json")
+    parser.add_argument(
+        "--corpus", dest="corpus_file", type=Path, required=True, help="corpus.jsonl"
+    )
     parser.add_argument("--out", type=Path, required=True, help="the page, under build/")
     parser.add_argument("--style", choices=sorted(THEMES), default=DEFAULT_STYLE)
     return parser.parse_args(argv)
 
 
+def read_inputs(
+    graph_file: Path, corpus_file: Path
+) -> tuple[Graph, dict[str, tuple[ViewChunk, ...]]]:
+    """Read the graph and the texts of its sections from the files of one build.
+
+    Raises:
+        FileNotFoundError: when a file is missing.
+        ValueError: when a file is not valid, or the two are not of one build.
+    """
+    graph = Graph.model_validate_json(graph_file.read_text(encoding="utf-8"))
+    return graph, section_texts(graph, read_chunks(corpus_file))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Write the page of a graph and return the exit code."""
-    # Read the graph; a missing or broken file is one line and exit code 1.
+    # Read graph and texts; a problem is one line and exit code 1. A validation error is
+    # not printed: it would quote the corpus text it failed on.
     arguments = parse_arguments(argv)
     try:
-        graph = Graph.model_validate_json(arguments.graph_file.read_text(encoding="utf-8"))
+        graph, texts = read_inputs(arguments.graph_file, arguments.corpus_file)
     except FileNotFoundError as error:
         print(f"graph_view: {error.filename}: file not found", file=sys.stderr)
         return 1
-    except ValueError:
-        print(f"graph_view: {arguments.graph_file}: not a valid graph", file=sys.stderr)
+    except ValidationError:
+        print("graph_view: the graph or the corpus file is not valid", file=sys.stderr)
+        return 1
+    except ValueError as error:
+        print(f"graph_view: {error}", file=sys.stderr)
         return 1
 
     # Fill in the template that ships with the package, and write the page.
     template = files("polbot_corpus").joinpath(TEMPLATE).read_text(encoding="utf-8")
     arguments.out.parent.mkdir(parents=True, exist_ok=True)
-    page = render_page(graph, template, THEMES[arguments.style])
+    page = render_page(graph, template, THEMES[arguments.style], texts)
     arguments.out.write_text(page, encoding="utf-8")
     print(f"graph_view: wrote {arguments.out}")
     return 0
