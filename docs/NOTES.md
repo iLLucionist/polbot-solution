@@ -158,6 +158,7 @@ het verhuist alleen een foundation. De hele omgeving verhuizen komt met C16.
   dan `open build/graph-view.html`. Een statische pagina in 3D, zonder server; de bibliotheek komt van esm.sh,
   dus de browser heeft netwerk nodig. `graph.json` komt van `uv run python -m polbot_corpus.graph_build --in build/corpus.jsonl --out build/graph.json --stop-after structure`;
   draai beide opnieuw na een nieuwe corpus-build. De pagina bevat corpustekst: alleen onder `build/`, nooit in Git.
+  `--style polbot` (zonder de optie) of `--style purple-night` kiest de kleuren; de stijlen staan in `graph_view_themes.py` (C18 eenheid S2).
 
 ## De bronnen publiceren en de index bouwen (sinds C03 eenheid B; design §13.2, §13.7)
 Vooraf: `az login`, en de foundation is uitgerold (de namen komen uit haar outputs). `corpusPath` in

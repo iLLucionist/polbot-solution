@@ -10,14 +10,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap">
 <style>
+  /* The colours of the style graph_view.py was given (graph_view_themes.py). */
   :root {
-    --cyan: #4cc9f0; --pink: #ff2e88; --ink: #e2f4ff; --muted: #8094bd;
-    --glass: rgba(8, 10, 30, .58); --edge: rgba(76, 201, 240, .38);
+    __THEME_CSS__
+    --accent-colour: rgb(var(--accent)); --hot-colour: rgb(var(--hot));
+    --glass: rgba(var(--shade), .58); --edge: rgba(var(--accent), .38);
     --cut: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%,
                    14px 100%, 0 calc(100% - 14px));
   }
   * { box-sizing: border-box; }
-  body { margin: 0; overflow: hidden; background: #03040c; color: var(--ink);
+  body { margin: 0; overflow: hidden; background: var(--backdrop); color: var(--ink);
          font: 500 15px/1.35 Rajdhani, system-ui, sans-serif; }
   #graph { position: fixed; inset: 0; }
 
@@ -32,10 +34,11 @@
   /* Glass panels with cut corners. */
   .hud { position: fixed; z-index: 2; background: var(--glass);
          backdrop-filter: blur(14px) saturate(150%); border: 1px solid var(--edge);
-         clip-path: var(--cut); box-shadow: inset 0 0 24px rgba(76, 201, 240, .08); }
+         clip-path: var(--cut); box-shadow: inset 0 0 24px rgba(var(--accent), .08); }
   .hud::before { content: ''; position: absolute; top: 0; left: 0; width: 60px; height: 2px;
-                 background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
-  .eyebrow { font: 700 10px Orbitron, sans-serif; letter-spacing: .32em; color: var(--cyan);
+                 background: var(--accent-colour); box-shadow: 0 0 12px var(--accent-colour); }
+  .eyebrow { font: 700 10px Orbitron, sans-serif; letter-spacing: .32em;
+             color: var(--accent-colour);
              text-transform: uppercase; }
   .muted { color: var(--muted); }
 
@@ -45,34 +48,63 @@
   #panel header { display: flex; align-items: center; gap: 12px; }
   h1 { font: 900 15px/1.2 Orbitron, sans-serif; letter-spacing: .14em; margin: 3px 0 0;
        text-transform: uppercase; }
-  button { font: 700 12px Orbitron, sans-serif; color: var(--cyan);
-           background: rgba(76, 201, 240, .08); border: 1px solid var(--edge);
+  button { font: 700 12px Orbitron, sans-serif; color: var(--accent-colour);
+           background: rgba(var(--accent), .08); border: 1px solid var(--edge);
            padding: 4px 9px; cursor: pointer; }
-  button:hover { background: rgba(76, 201, 240, .2); box-shadow: 0 0 12px rgba(76, 201, 240, .4); }
+  button:hover { background: rgba(var(--accent), .2);
+                 box-shadow: 0 0 12px rgba(var(--accent), .4); }
   #fold { margin-left: auto; align-self: flex-start; }
   #panel.folded { width: auto; }
   #panel.folded .body { display: none; }
 
+  /* The four counts are buttons: a glow and a sweep of light on hover; the open one stays lit. */
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 12px; }
-  .stat { padding: 8px 10px; background: rgba(76, 201, 240, .05);
-          border: 1px solid rgba(76, 201, 240, .18); }
-  .stat b { display: block; font: 900 26px/1.1 Orbitron, sans-serif; color: var(--cyan);
+  .stat { --g: var(--accent); position: relative; overflow: hidden; text-align: left;
+          font: inherit; color: var(--ink); padding: 8px 10px; cursor: pointer;
+          background: rgba(var(--g), .05); border: 1px solid rgba(var(--g), .18);
+          transition: border-color .2s, box-shadow .2s, transform .2s, background .2s; }
+  .stat.hot { --g: var(--hot); }
+  .stat::after { content: ''; position: absolute; inset: 0; transform: translateX(-110%);
+                 pointer-events: none;
+                 background: linear-gradient(100deg, transparent 30%, rgba(var(--g), .3) 50%,
+                                             transparent 70%); }
+  .stat:hover { background: rgba(var(--g), .1); border-color: rgb(var(--g));
+                box-shadow: 0 0 16px rgba(var(--g), .4), inset 0 0 14px rgba(var(--g), .14);
+                transform: translateY(-1px); }
+  .stat:hover::after { animation: sweep .7s ease-out; }
+  .stat.active { background: rgba(var(--g), .16); border-color: rgb(var(--g));
+                 box-shadow: inset 0 0 18px rgba(var(--g), .3), 0 0 10px rgba(var(--g), .3); }
+  @keyframes sweep { to { transform: translateX(110%); } }
+  .stat b { display: block; font: 900 26px/1.1 Orbitron, sans-serif; color: var(--accent-colour);
             text-shadow: 0 0 14px currentColor; }
-  .stat.hot b { color: var(--pink); }
+  .stat.hot b { color: var(--hot-colour); }
   .stat span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
                color: var(--muted); }
+
+  /* The list behind a count takes the place of the switches and the legend, at their height. */
+  #listing:not([hidden]) { display: flex; flex-direction: column; }
+  #listing h2 { margin-top: 2px; }
+  .rows { flex: 1; min-height: 0; overflow-y: auto; padding-right: 10px; }
+  .row { cursor: pointer; margin-top: 6px; transition: background .15s; }
+  .row:hover { background: linear-gradient(90deg, rgba(var(--accent), .12), transparent); }
+  .row.active { background: linear-gradient(90deg, rgba(var(--hot), .2), transparent); }
+  .row span { display: block; }
+  .tally { float: right; margin: 0 -10px 0 3px; font: normal 900 13px/1.35 Orbitron, sans-serif;
+           color: var(--c); text-shadow: 0 0 10px var(--c); }
+  .stat:focus { outline: none; }
+  .stat:focus-visible { outline: 1px solid rgb(var(--g)); outline-offset: 2px; }
 
   .switch { display: flex; align-items: center; gap: 10px; margin: 8px 0; cursor: pointer;
             user-select: none; }
   .switch input { appearance: none; flex: none; margin: 0; width: 36px; height: 18px;
-                  border-radius: 9px; position: relative; background: #141b38;
+                  border-radius: 9px; position: relative; background: var(--track);
                   border: 1px solid var(--edge); cursor: pointer; transition: .2s; }
   .switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px;
                          height: 12px; border-radius: 50%; background: var(--muted);
                          transition: .2s; }
-  .switch input:checked { background: rgba(255, 46, 136, .22); border-color: var(--pink); }
-  .switch input:checked::after { left: 20px; background: var(--pink);
-                                 box-shadow: 0 0 10px var(--pink); }
+  .switch input:checked { background: rgba(var(--hot), .22); border-color: var(--hot-colour); }
+  .switch input:checked::after { left: 20px; background: var(--hot-colour);
+                                 box-shadow: 0 0 10px var(--hot-colour); }
 
   h2 { font: 700 10px Orbitron, sans-serif; letter-spacing: .28em; color: var(--muted);
        margin: 14px 0 6px; text-transform: uppercase; }
@@ -90,7 +122,8 @@
   #brand { top: 16px; right: 16px; padding: 10px 16px; text-align: right; }
   #brand .live { font: 700 11px Orbitron, sans-serif; letter-spacing: .2em; }
   #brand .live i { display: inline-block; width: 8px; height: 8px; margin-right: 6px;
-                   border-radius: 50%; background: var(--pink); box-shadow: 0 0 10px var(--pink);
+                   border-radius: 50%; background: var(--hot-colour);
+                   box-shadow: 0 0 10px var(--hot-colour);
                    animation: pulse 1.6s infinite; }
   @keyframes pulse { 50% { opacity: .25; } }
 
@@ -105,20 +138,24 @@
   .ref b { display: block; font-weight: 700; }
   .ref span { color: var(--muted); }
 
-  /* A scrollbar like a game's: a thin dark rail with a glowing cyan-to-pink handle. */
-  .refs::-webkit-scrollbar { width: 6px; }
-  .refs::-webkit-scrollbar-track { background: rgba(76, 201, 240, .06);
-                                   border-left: 1px solid rgba(76, 201, 240, .22); }
-  .refs::-webkit-scrollbar-thumb { background: linear-gradient(var(--cyan), var(--pink));
-                                   box-shadow: 0 0 10px var(--cyan); }
+  /* A scrollbar like a game's: a thin dark rail with a glowing accent-to-hot handle. */
+  .refs::-webkit-scrollbar, .rows::-webkit-scrollbar { width: 6px; }
+  .refs::-webkit-scrollbar-track, .rows::-webkit-scrollbar-track {
+    background: rgba(var(--accent), .06); border-left: 1px solid rgba(var(--accent), .22);
+  }
+  .refs::-webkit-scrollbar-thumb, .rows::-webkit-scrollbar-thumb {
+    background: linear-gradient(var(--accent-colour), var(--hot-colour));
+    box-shadow: 0 0 10px var(--accent-colour);
+  }
   @supports not selector(::-webkit-scrollbar) {
-    .refs { scrollbar-width: thin; scrollbar-color: var(--cyan) rgba(76, 201, 240, .06); }
+    .refs, .rows { scrollbar-width: thin;
+                   scrollbar-color: var(--accent-colour) rgba(var(--accent), .06); }
   }
 
   #hint { position: fixed; z-index: 2; left: 50%; bottom: 14px; transform: translateX(-50%);
           white-space: nowrap; font: 700 10px Orbitron, sans-serif; letter-spacing: .22em;
           color: var(--muted); text-transform: uppercase; }
-  #hint kbd { color: var(--cyan); font: inherit; }
+  #hint kbd { color: var(--accent-colour); font: inherit; }
 
   /* Names of the documents and the number over a hovered node, kept above their nodes. */
   #labels { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
@@ -128,7 +165,7 @@
   .doc-name.dim { opacity: .2; }
   #count { position: absolute; transform: translate(-50%, calc(-100% - 6px));
            white-space: nowrap; text-align: center; padding: 4px 12px 5px;
-           background: rgba(8, 10, 30, .82); border: 1px solid var(--c); }
+           background: rgba(var(--shade), .82); border: 1px solid var(--c); }
   #count b { display: block; font: 900 20px/1.1 Orbitron, sans-serif; color: var(--c); }
   #count span { font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
                 color: var(--muted); }
@@ -136,13 +173,16 @@
   /* The library's hover label. */
   .float-tooltip-kap, .scene-tooltip {
     font: 500 14px/1.35 Rajdhani, sans-serif !important; color: var(--ink) !important;
-    background: rgba(8, 10, 30, .9) !important; border: 1px solid var(--edge);
+    background: rgba(var(--shade), .9) !important; border: 1px solid var(--edge);
     border-radius: 0 !important; padding: 6px 10px !important;
-    box-shadow: 0 0 18px rgba(76, 201, 240, .25);
+    box-shadow: 0 0 18px rgba(var(--accent), .25);
   }
 
   @media (max-width: 700px) { #brand, #hint { display: none; } #card { left: 16px; width: auto; } }
-  @media (prefers-reduced-motion: reduce) { #brand .live i { animation: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    #brand .live i, .stat:hover::after { animation: none; }
+    .stat:hover { transform: none; }
+  }
 </style>
 </head>
 <body>
@@ -156,19 +196,33 @@
   </header>
   <div class="body">
     <div class="stats">
-      <div class="stat"><b>__COUNT__</b><span>verwijzingen</span></div>
-      <div class="stat hot"><b>__CROSS__</b><span>tussen documenten</span></div>
-      <div class="stat"><b>__SECTIONS__</b><span>secties</span></div>
-      <div class="stat"><b>__DOCUMENT_COUNT__</b><span>documenten</span></div>
+      <button class="stat" data-list="references" title="Toon de lijst">
+        <b>__COUNT__</b><span>verwijzingen</span>
+      </button>
+      <button class="stat hot" data-list="cross" title="Toon de lijst">
+        <b>__CROSS__</b><span>tussen documenten</span>
+      </button>
+      <button class="stat" data-list="sections" title="Toon de lijst">
+        <b>__SECTIONS__</b><span>secties</span>
+      </button>
+      <button class="stat" data-list="documents" title="Toon de lijst">
+        <b>__DOCUMENT_COUNT__</b><span>documenten</span>
+      </button>
     </div>
-    <label class="switch">
-      <input type="checkbox" id="cross-only"> alleen verwijzingen tussen twee documenten
-    </label>
-    <label class="switch"><input type="checkbox" id="tour" checked> rondvlucht</label>
-    <h2>Documenten</h2>
-    <ul>__DOCUMENTS__</ul>
-    <h2>Verwijzingen</h2>
-    <ul>__LEGEND__</ul>
+    <div id="switches">
+      <label class="switch">
+        <input type="checkbox" id="cross-only"> alleen verwijzingen tussen twee documenten
+      </label>
+      <label class="switch"><input type="checkbox" id="tour" checked> rondvlucht</label>
+      <h2>Documenten</h2>
+      <ul>__DOCUMENTS__</ul>
+      <h2>Verwijzingen</h2>
+      <ul>__LEGEND__</ul>
+    </div>
+    <section id="listing" hidden>
+      <h2 id="listing-title"></h2>
+      <div class="rows" id="rows"></div>
+    </section>
   </div>
 </aside>
 
@@ -192,9 +246,15 @@
     'https://esm.sh/three@0.187.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 
   const data = __DATA__;
+  const world = __SCENE__;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const state = { crossOnly: false, focus: null, hover: null, related: new Set() };
+  // A selection is what lights up: its node IDs and a test for the references it names.
+  const state = { crossOnly: false, hover: null, selection: null, list: null };
   const card = document.getElementById('card');
+  const switches = document.getElementById('switches');
+  const listing = document.getElementById('listing');
+  const rowsBox = document.getElementById('rows');
+  const statButtons = [...document.querySelectorAll('.stat')];
   const panel = document.getElementById('panel');
   const tour = document.getElementById('tour');
   const count = document.getElementById('count');
@@ -225,20 +285,29 @@
   const parentOf = new Map(
     data.links.filter((l) => l.kind === 'part_of').map((l) => [l.source, l.target])
   );
+  const references = data.links.filter(isReference);
+  const nodeById = new Map(data.nodes.map((node) => [node.id, node]));
+  const connections = (id) => degree.get(id).out + degree.get(id).in;
 
-  // What lights up and what fades: the references of the node under the pointer or in focus
-  // light up; with a node in focus, everything outside it and its neighbours fades.
+  function documentOf(id) {
+    let up = id;
+    while (parentOf.has(up)) up = parentOf.get(up);
+    return up;
+  }
+
+  // What lights up and what fades: the references of the node under the pointer and those the
+  // selection names light up; with a selection, everything outside it fades.
+  const selected = (link) => Boolean(state.selection) && state.selection.link(link);
   const lit = (link) =>
-    isReference(link) && [state.focus, state.hover].some((id) => id && touches(link, id));
-  const faint = (link) => state.focus && !lit(link);
-  const isShown = (link) =>
-    !isReference(link) || !state.crossOnly || link.cross ||
-    (state.focus && touches(link, state.focus));
+    isReference(link) && ((state.hover && touches(link, state.hover)) || selected(link));
+  const faint = (link) => Boolean(state.selection) && !lit(link);
+  const dimmed = (id) => Boolean(state.selection) && !state.selection.ids.has(id);
+  const isShown = (link) => !isReference(link) || !state.crossOnly || link.cross || selected(link);
 
   function linkColour(link) {
     if (lit(link)) return link.hue;
     if (!faint(link)) return link.colour;
-    return isReference(link) ? 'rgba(120,130,170,0.07)' : 'rgba(140,170,255,0.03)';
+    return isReference(link) ? world.fadedLink : world.fadedStructure;
   }
 
   function linkWidth(link) {
@@ -248,26 +317,36 @@
   }
 
   const particles = (link) => (!calm && link.cross && !faint(link) ? 3 : 0);
-  const nodeColour = (node) =>
-    state.focus && !state.related.has(node.id) ? faded(node.colour, 0.12) : node.colour;
+  const nodeColour = (node) => (dimmed(node.id) ? faded(node.colour, 0.12) : node.colour);
 
   // A node's neighbours: the nodes one reference away, and its own chapter and document.
   function neighbours(id) {
     const ids = new Set();
     for (let up = id; up; up = parentOf.get(up)) ids.add(up);
-    for (const link of data.links.filter((l) => isReference(l) && touches(l, id))) {
+    for (const link of references.filter((l) => touches(l, id))) {
       ids.add(endId(link.source));
       ids.add(endId(link.target));
     }
     return ids;
   }
 
+  // The three kinds of selection: a node with its neighbours, a whole document, one reference.
+  const nodeSelection = (node) => ({ ids: neighbours(node.id), link: (l) => touches(l, node.id) });
+
+  function documentSelection(node) {
+    const ids = new Set(data.nodes.filter((n) => documentOf(n.id) === node.id).map((n) => n.id));
+    return { ids, link: (l) => ids.has(endId(l.source)) && ids.has(endId(l.target)) };
+  }
+
+  const referenceSelection = (link) => ({
+    ids: new Set([endId(link.source), endId(link.target)]),
+    link: (l) => l === link,
+  });
+
   function restyle() {
     graph.nodeColor(nodeColour).linkColor(linkColour).linkWidth(linkWidth)
       .linkDirectionalParticles(particles);
-    for (const [node, label] of names) {
-      label.classList.toggle('dim', Boolean(state.focus) && !state.related.has(node.id));
-    }
+    for (const [node, label] of names) label.classList.toggle('dim', dimmed(node.id));
   }
 
   // The world: a gradient sky and a neon grid floor.
@@ -275,9 +354,9 @@
     const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 512 });
     const context = canvas.getContext('2d');
     const gradient = context.createRadialGradient(256, 190, 10, 256, 256, 400);
-    gradient.addColorStop(0, '#2b1866');
-    gradient.addColorStop(0.45, '#0e1446');
-    gradient.addColorStop(1, '#02030a');
+    gradient.addColorStop(0, world.sky[0]);
+    gradient.addColorStop(0.45, world.sky[1]);
+    gradient.addColorStop(1, world.sky[2]);
     context.fillStyle = gradient;
     context.fillRect(0, 0, 512, 512);
     const texture = new THREE.CanvasTexture(canvas);
@@ -286,7 +365,7 @@
   }
 
   function gridFloor() {
-    const grid = new THREE.GridHelper(9000, 90, 0xff2e88, 0x2b3f86);
+    const grid = new THREE.GridHelper(9000, 90, world.gridCentre, world.gridLines);
     grid.position.y = -520;
     grid.material.transparent = true;
     grid.material.opacity = 0.35;
@@ -330,7 +409,8 @@
     const words = link.words.map((w) => `“${w}”`).join(' · ');
     const row = element('div', 'ref', '');
     row.style.setProperty('--c', link.hue);
-    row.append(element('b', '', `${outgoing ? '→' : '←'} ${other}`), element('span', '', words));
+    const title = `${outgoing ? '→' : '←'} ${other}`;
+    row.append(element('b', '', title), element('span', '', words));
     return row;
   }
 
@@ -342,17 +422,17 @@
     fold.addEventListener('click', () => {
       fold.textContent = card.classList.toggle('folded') ? '+' : '–';
     });
-    close.addEventListener('click', clearFocus);
+    close.addEventListener('click', clearSelection);
     buttons.append(fold, close);
     return buttons;
   }
 
   function showCard(node) {
     const nodeNames = new Map(data.nodes.map((n) => [n.id, n.name]));
-    const references = data.links.filter((link) => isReference(link) && touches(link, node.id));
+    const own = references.filter((link) => touches(link, node.id));
     const { out, in: incoming } = degree.get(node.id);
     const list = element('div', 'refs', '');
-    list.append(...references.map((link) => referenceRow(link, node.id, nodeNames)));
+    list.append(...own.map((link) => referenceRow(link, node.id, nodeNames)));
     card.classList.remove('folded');
     card.replaceChildren(
       cardButtons(),
@@ -368,7 +448,8 @@
   // A list shows four references at most; past four it scrolls, with the bar in the HUD's colours.
   function fitFourRows(list) {
     const rows = list.children;
-    list.style.maxHeight = rows.length > 4 ? `${rows[3].offsetTop + rows[3].offsetHeight + 4}px` : '';
+    const fourth = rows[3];
+    list.style.maxHeight = fourth ? `${fourth.offsetTop + fourth.offsetHeight + 4}px` : '';
   }
 
   // Hover: light up the node's references and float its number of connections above it.
@@ -389,26 +470,138 @@
     restyle();
   }
 
-  // Focus: fly to a node, fade the rest and show the card; a click beside any node ends it.
-  function focusOn(node) {
-    state.focus = node.id;
-    state.related = neighbours(node.id);
-    const ratio = 1 + 260 / Math.max(1, Math.hypot(node.x, node.y, node.z));
-    const position = { x: node.x * ratio, y: node.y * ratio, z: node.z * ratio };
-    graph.cameraPosition(position, node, calm ? 0 : 1400);
+  // Select: light the selection, fade the rest, and show the card of a node or hide it.
+  // A click beside any node, on a link or Esc ends it.
+  function select(selection, cardNode) {
+    state.selection = selection;
     setTour(false);
-    showCard(node);
+    if (cardNode) showCard(cardNode);
+    else card.hidden = true;
     restyle();
     if (state.crossOnly) graph.linkVisibility(isShown);
   }
 
-  function clearFocus() {
-    if (!state.focus) return;
-    state.focus = null;
-    state.related = new Set();
+  function clearSelection() {
+    if (!state.selection) return;
+    state.selection = null;
     card.hidden = true;
+    markRow(null);
     restyle();
     if (state.crossOnly) graph.linkVisibility(isShown);
+  }
+
+  // A click on a node flies in close to it.
+  function focusOn(node) {
+    select(nodeSelection(node), node);
+    markRow(null);
+    const ratio = 1 + 260 / Math.max(1, Math.hypot(node.x, node.y, node.z));
+    const position = { x: node.x * ratio, y: node.y * ratio, z: node.z * ratio };
+    graph.cameraPosition(position, node, calm ? 0 : 1400);
+  }
+
+  // A click on a row of a list moves the camera until every lit node is in view.
+  function pick(selection, cardNode) {
+    select(selection, cardNode);
+    fitTo(data.nodes.filter((node) => selection.ids.has(node.id)));
+  }
+
+  // Look at the middle of the nodes from the side the camera is on, just far enough away that
+  // the sphere around them fits the narrower of the two angles of view.
+  function fitTo(nodes) {
+    const mean = (k) => nodes.reduce((sum, node) => sum + node[k], 0) / nodes.length;
+    const centre = ['x', 'y', 'z'].map(mean);
+    const offset = (point) => ['x', 'y', 'z'].map((k, i) => point[k] - centre[i]);
+    const radius = Math.max(40, ...nodes.map((node) => Math.hypot(...offset(node))));
+    const camera = graph.camera();
+    const half = (camera.fov * Math.PI) / 360;
+    const narrow = Math.min(half, Math.atan(Math.tan(half) * camera.aspect));
+    const distance = (radius / Math.sin(narrow)) * 1.1;
+    const side = offset(camera.position);
+    const length = Math.hypot(...side) || 1;
+    const [x, y, z] = side.map((value, i) => centre[i] + (value / length) * distance);
+    const [cx, cy, cz] = centre;
+    graph.cameraPosition({ x, y, z }, { x: cx, y: cy, z: cz }, calm ? 0 : 1200);
+  }
+
+  // The rows behind the four counts; each row knows its weight, its looks and what it selects.
+  function documentRows() {
+    return data.nodes.filter((n) => n.kind === 'document').map((node) => {
+      const inside = (end) => documentOf(endId(end)) === node.id;
+      const touching = references.filter((l) => inside(l.source) || inside(l.target)).length;
+      const sections = data.nodes.filter((n) => n.kind === 'section' && inside(n.id)).length;
+      const detail = `${sections} secties · ${touching} verwijzingen`;
+      return { weight: touching, unit: 'verwijzingen', colour: node.colour, title: node.name,
+               detail, pick: () => pick(documentSelection(node), null) };
+    });
+  }
+
+  function sectionRows() {
+    return data.nodes.filter((n) => n.kind === 'section').map((node) => {
+      const { out, in: incoming } = degree.get(node.id);
+      const detail = `${nodeById.get(documentOf(node.id)).short} · ${out} uit · ${incoming} in`;
+      return { weight: out + incoming, unit: 'verbindingen', colour: node.colour,
+               title: node.name, detail, pick: () => pick(nodeSelection(node), node) };
+    });
+  }
+
+  function referenceRows(onlyCross) {
+    return references.filter((link) => !onlyCross || link.cross).map((link) => {
+      const [from, to] = [endId(link.source), endId(link.target)];
+      return { weight: connections(from) + connections(to),
+               unit: 'verbindingen van beide uiteinden', colour: link.hue,
+               title: `${nodeById.get(from).name} → ${nodeById.get(to).name}`,
+               detail: link.words.map((w) => `“${w}”`).join(' · '),
+               pick: () => pick(referenceSelection(link), null) };
+    });
+  }
+
+  const lists = {
+    references: { title: 'Verwijzingen', rows: () => referenceRows(false) },
+    cross: { title: 'Tussen documenten', rows: () => referenceRows(true) },
+    sections: { title: 'Secties', rows: sectionRows },
+    documents: { title: 'Documenten', rows: documentRows },
+  };
+
+  // A list opens in the panel at the height of what it replaces, the most connected first;
+  // a click on its count again closes it.
+  function toggleList(key) {
+    const room = switches.hidden ? listing.offsetHeight : switches.offsetHeight;
+    state.list = state.list === key ? null : key;
+    for (const button of statButtons) {
+      button.classList.toggle('active', button.dataset.list === state.list);
+    }
+    switches.hidden = Boolean(state.list);
+    listing.hidden = !state.list;
+    if (state.list) fillList(lists[state.list], room);
+  }
+
+  function fillList(list, room) {
+    listing.style.height = `${room}px`;
+    document.getElementById('listing-title').textContent = `${list.title} · meest verbonden eerst`;
+    const rows = list.rows().sort((a, b) => b.weight - a.weight);
+    rowsBox.replaceChildren(...rows.map(rowElement));
+    rowsBox.scrollTop = 0;
+  }
+
+  // The weight floats at the right of the second line, partly in the room the scrollbar keeps
+  // free, so a row grows neither wider nor, but for a rare full line, taller.
+  function rowElement(row) {
+    const box = element('div', 'ref row', '');
+    const tally = element('i', 'tally', String(row.weight));
+    const detail = element('span', '', row.detail);
+    tally.title = row.unit;
+    detail.prepend(tally);
+    box.style.setProperty('--c', row.colour);
+    box.append(element('b', '', row.title), detail);
+    box.addEventListener('click', () => {
+      row.pick();
+      markRow(box);
+    });
+    return box;
+  }
+
+  function markRow(box) {
+    for (const row of rowsBox.children) row.classList.toggle('active', row === box);
   }
 
   function setTour(on) {
@@ -416,7 +609,8 @@
     graph.controls().autoRotate = on && !calm;
   }
 
-  // Changing which links show restarts the layout for a moment; only its first stop fits the camera.
+  // Changing which links show restarts the layout for a moment; only its first stop fits the
+  // camera.
   let fitted = false;
   function fitOnce() {
     if (fitted) return;
@@ -426,7 +620,7 @@
 
   // The network itself.
   const graph = new ForceGraph3D(document.getElementById('graph'), { controlType: 'orbit' })
-    .backgroundColor('#02030a')
+    .backgroundColor(world.background)
     .showNavInfo(false)
     .nodeVal('size')
     .nodeLabel('tip')
@@ -444,8 +638,8 @@
     .linkVisibility(isShown)
     .onNodeHover(hoverOn)
     .onNodeClick(focusOn)
-    .onLinkClick(clearFocus)
-    .onBackgroundClick(clearFocus)
+    .onLinkClick(clearSelection)
+    .onBackgroundClick(clearSelection)
     .warmupTicks(120)
     .cooldownTime(5000)
     .onEngineStop(fitOnce)
@@ -455,7 +649,7 @@
   // The world around it, and a soft glow over everything bright.
   const scene = graph.scene();
   scene.background = sky();
-  scene.fog = new THREE.FogExp2(0x0b0a2c, 0.00024);
+  scene.fog = new THREE.FogExp2(world.fog, 0.00024);
   scene.add(gridFloor());
   // The composer's buffers were made before the canvas had a size; set it after adding the pass,
   // or the glow has an empty framebuffer and nothing draws.
@@ -487,12 +681,21 @@
   }
   frame();
 
-  // The HUD: filter, tour, fold, keys and the size of the window.
+  // The HUD: counts, filter, tour, fold, keys and the size of the window. Esc first ends a
+  // selection, then closes the list.
   function fold() {
     const folded = panel.classList.toggle('folded');
     document.getElementById('fold').textContent = folded ? '+' : '–';
   }
 
+  function escape() {
+    if (state.selection) clearSelection();
+    else if (state.list) toggleList(state.list);
+  }
+
+  for (const button of statButtons) {
+    button.addEventListener('click', () => toggleList(button.dataset.list));
+  }
   document.getElementById('cross-only').addEventListener('change', (event) => {
     state.crossOnly = event.target.checked;
     document.body.classList.toggle('cross-only', state.crossOnly);
@@ -501,7 +704,7 @@
   tour.addEventListener('change', () => setTour(tour.checked));
   document.getElementById('fold').addEventListener('click', fold);
   addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') clearFocus();
+    if (event.key === 'Escape') escape();
     if (event.key.toLowerCase() === 'h') fold();
   });
   addEventListener('resize', () => graph.width(innerWidth).height(innerHeight));

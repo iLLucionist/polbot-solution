@@ -1,9 +1,10 @@
 """Write a static HTML page that draws the reference graph of a corpus build (M0-C18 unit S).
 
-Run as `python -m polbot_corpus.graph_view --in build/graph.json --out build/graph-view.html`.
-The page draws documents, chapters and sections as a 3D network with their `refers_to`
-edges; its look and behaviour live in `graph_view.template.html`, this module fills in
-the data. The page holds corpus text, so it belongs under `build/` and never in Git.
+Run as `python -m polbot_corpus.graph_view --in build/graph.json --out build/graph-view.html`,
+with `--style` for a colour style of `graph_view_themes.py`. The page draws documents,
+chapters and sections as a 3D network with their `refers_to` edges; its look and behaviour
+live in `graph_view.template.html`, this module fills in the data and the colours. The page
+holds corpus text, so it belongs under `build/` and never in Git.
 """
 
 import argparse
@@ -20,6 +21,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from polbot_contracts.graph import Edge, Graph, Node
+from polbot_corpus.graph_view_themes import DEFAULT_STYLE, THEMES, PageColours, Theme
 
 TEMPLATE = "graph_view.template.html"
 
@@ -29,9 +31,6 @@ DRAWN_EDGES = frozenset({"part_of", "refers_to"})
 
 # Sizes are the library's node values; a section with a reference is drawn twice as large.
 NODE_SIZES = {"document": 40.0, "chapter": 6.0, "section": 1.5}
-DOCUMENT_COLOURS = ("#4cc9f0", "#7dff6a", "#ffb547")
-CROSS_COLOURS = ("#ff2e88", "#b388ff", "#ffe14d", "#00ffd0", "#ff6b3d", "#ffffff")
-STRUCTURE_COLOUR = "rgba(140,170,255,0.10)"
 
 
 class ViewNode(BaseModel):
@@ -107,23 +106,23 @@ def reference_pairs(graph: Graph, documents: Mapping[str, str]) -> Counter[tuple
     )
 
 
-def document_colours(documents: Sequence[str]) -> dict[str, str]:
-    """Give every document its colour, in document order."""
-    count = len(DOCUMENT_COLOURS)
-    return {document: DOCUMENT_COLOURS[i % count] for i, document in enumerate(documents)}
+def document_colours(documents: Sequence[str], palette: Sequence[str]) -> dict[str, str]:
+    """Give every document its colour from the palette, in document order."""
+    count = len(palette)
+    return {document: palette[i % count] for i, document in enumerate(documents)}
 
 
 def pair_colours(
-    pairs: Counter[tuple[str, str]], colours: Mapping[str, str]
+    pairs: Counter[tuple[str, str]], colours: Mapping[str, str], palette: Sequence[str]
 ) -> dict[tuple[str, str], str]:
     """Colour each pair of documents: its document's colour inside one, a strong one across.
 
-    The pairs across documents take the strong colours in order of their count.
+    The pairs across documents take the colours of the palette in order of their count.
     """
     own = {(document, document): colour for document, colour in colours.items()}
     cross = [pair for pair, _ in pairs.most_common() if pair[0] != pair[1]]
-    count = len(CROSS_COLOURS)
-    return own | {pair: CROSS_COLOURS[i % count] for i, pair in enumerate(cross)}
+    count = len(palette)
+    return own | {pair: palette[i % count] for i, pair in enumerate(cross)}
 
 
 def as_html(text: str) -> str:
@@ -131,10 +130,28 @@ def as_html(text: str) -> str:
     return escape(text).replace("\n", "<br>")
 
 
+def rgb(colour: str) -> tuple[int, int, int]:
+    """Return the red, green and blue of a colour `#rrggbb`, each 0 to 255."""
+    red, green, blue = (int(colour[i : i + 2], 16) for i in (1, 3, 5))
+    return red, green, blue
+
+
 def faded(colour: str, alpha: float) -> str:
     """Return a colour `#rrggbb` as rgba with the given opacity."""
-    red, green, blue = (int(colour[i : i + 2], 16) for i in (1, 3, 5))
+    red, green, blue = rgb(colour)
     return f"rgba({red},{green},{blue},{alpha})"
+
+
+def theme_css(page: PageColours) -> str:
+    """Return the CSS custom properties of a style.
+
+    The colours the page also draws with an opacity come as `r, g, b`, for `rgba(var(--x), a)`.
+    """
+    triplets = {"accent": page.accent, "hot": page.hot, "shade": page.shade}
+    plain = {"ink": page.ink, "muted": page.muted, "track": page.track, "backdrop": page.backdrop}
+    css = [f"--{name}: {', '.join(map(str, rgb(colour)))};" for name, colour in triplets.items()]
+    css += [f"--{name}: {colour};" for name, colour in plain.items()]
+    return " ".join(css)
 
 
 def node_tip(node: Node, chapter_label: str | None, document_label: str) -> str:
@@ -209,12 +226,15 @@ def reference_link(
 
 
 def view_links(
-    graph: Graph, documents: Mapping[str, str], colours: Mapping[tuple[str, str], str]
+    graph: Graph,
+    documents: Mapping[str, str],
+    colours: Mapping[tuple[str, str], str],
+    structure_colour: str,
 ) -> tuple[ViewLink, ...]:
     """Return every link as the page draws it: first the structure, then the references."""
     labels = {node.id: node.label for node in graph.nodes}
     structure = tuple(
-        ViewLink(source=edge.source, target=edge.target, kind="part_of", colour=STRUCTURE_COLOUR)
+        ViewLink(source=edge.source, target=edge.target, kind="part_of", colour=structure_colour)
         for edge in graph.edges
         if edge.kind == "part_of"
     )
@@ -247,23 +267,26 @@ def legend_html(
     return document_items, pair_items
 
 
-def page_values(graph: Graph) -> dict[str, str]:
-    """Return the value of every placeholder of the template for a graph."""
+def page_values(graph: Graph, theme: Theme) -> dict[str, str]:
+    """Return the value of every placeholder of the template for a graph in a style."""
     # What the page draws, with a colour per document and per pair of documents.
     shown = drawn_part(graph)
     documents = document_of(shown)
     document_nodes = [node for node in shown.nodes if node.kind == "document"]
-    colours = document_colours([node.id for node in document_nodes])
+    colours = document_colours([node.id for node in document_nodes], theme.document_colours)
     pairs = reference_pairs(shown, documents)
-    pair_hues = pair_colours(pairs, colours)
+    pair_hues = pair_colours(pairs, colours, theme.cross_colours)
 
     # The data sits inside a <script>; "</" must not close it early.
+    links = view_links(shown, documents, pair_hues, theme.structure_colour)
     data = {
         "nodes": [node.model_dump() for node in view_nodes(shown, documents, colours)],
-        "links": [link.model_dump() for link in view_links(shown, documents, pair_hues)],
+        "links": [link.model_dump() for link in links],
     }
     document_items, pair_items = legend_html(document_nodes, pairs, colours, pair_hues)
     return {
+        "__THEME_CSS__": theme_css(theme.page),
+        "__SCENE__": json.dumps(theme.scene.model_dump(by_alias=True)),
         "__DATA__": json.dumps(data, ensure_ascii=False).replace("</", "<\\/"),
         "__COMMIT__": escape(graph.corpus_commit[:8]),
         "__COUNT__": str(pairs.total()),
@@ -275,12 +298,12 @@ def page_values(graph: Graph) -> dict[str, str]:
     }
 
 
-def render_page(graph: Graph, template: str) -> str:
-    """Return the template with every placeholder filled in for the graph.
+def render_page(graph: Graph, template: str, theme: Theme) -> str:
+    """Return the template with every placeholder filled in for the graph, in the style.
 
     One pass over the template, so a value that holds a placeholder's name stays as it is.
     """
-    values = page_values(graph)
+    values = page_values(graph, theme)
     return re.sub(r"__[A-Z_]+?__", lambda match: values[match.group(0)], template)
 
 
@@ -289,6 +312,7 @@ def parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m polbot_corpus.graph_view")
     parser.add_argument("--in", dest="graph_file", type=Path, required=True, help="graph.json")
     parser.add_argument("--out", type=Path, required=True, help="the page, under build/")
+    parser.add_argument("--style", choices=sorted(THEMES), default=DEFAULT_STYLE)
     return parser.parse_args(argv)
 
 
@@ -308,7 +332,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Fill in the template that ships with the package, and write the page.
     template = files("polbot_corpus").joinpath(TEMPLATE).read_text(encoding="utf-8")
     arguments.out.parent.mkdir(parents=True, exist_ok=True)
-    arguments.out.write_text(render_page(graph, template), encoding="utf-8")
+    page = render_page(graph, template, THEMES[arguments.style])
+    arguments.out.write_text(page, encoding="utf-8")
     print(f"graph_view: wrote {arguments.out}")
     return 0
 

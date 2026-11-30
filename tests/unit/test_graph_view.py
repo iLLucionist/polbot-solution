@@ -5,8 +5,6 @@ from pathlib import Path
 
 from polbot_contracts.graph import Edge, Evidence, Graph, Node
 from polbot_corpus.graph_view import (
-    CROSS_COLOURS,
-    DOCUMENT_COLOURS,
     document_of,
     main,
     pair_colours,
@@ -14,8 +12,13 @@ from polbot_corpus.graph_view import (
     view_links,
     view_nodes,
 )
+from polbot_corpus.graph_view_themes import POLBOT, PURPLE_NIGHT
+
+DOCUMENT_COLOURS = PURPLE_NIGHT.document_colours
+CROSS_COLOURS = PURPLE_NIGHT.cross_colours
 
 TEMPLATE = (
+    "<style>:root { __THEME_CSS__ }</style><script>const world = __SCENE__;</script>"
     "<b>__COUNT__</b><b>__CROSS__</b><b>__SECTIONS__</b><b>__DOCUMENT_COUNT__</b>"
     "<i>__COMMIT__</i><ul>__DOCUMENTS__</ul><ul>__LEGEND__</ul>"
     "<script>const data = __DATA__;</script>"
@@ -73,7 +76,7 @@ def test_every_node_reaches_its_document() -> None:
 def test_pair_within_a_document_takes_the_document_colour() -> None:
     colours = {"cao": DOCUMENT_COLOURS[0], "sabbatical": DOCUMENT_COLOURS[1]}
 
-    hues = pair_colours(Counter({("cao", "cao"): 3}), colours)
+    hues = pair_colours(Counter({("cao", "cao"): 3}), colours, CROSS_COLOURS)
 
     assert hues[("cao", "cao")] == DOCUMENT_COLOURS[0]
     assert hues[("sabbatical", "sabbatical")] == DOCUMENT_COLOURS[1]
@@ -83,7 +86,7 @@ def test_pairs_across_documents_take_cross_colours_by_count() -> None:
     colours = {"cao": DOCUMENT_COLOURS[0], "sabbatical": DOCUMENT_COLOURS[1]}
     pairs = Counter({("cao", "sabbatical"): 1, ("sabbatical", "cao"): 5})
 
-    hues = pair_colours(pairs, colours)
+    hues = pair_colours(pairs, colours, CROSS_COLOURS)
 
     assert hues[("sabbatical", "cao")] == CROSS_COLOURS[0]
     assert hues[("cao", "sabbatical")] == CROSS_COLOURS[1]
@@ -115,9 +118,10 @@ def test_reference_across_documents_is_marked_cross() -> None:
         ("sabbatical", "cao"): CROSS_COLOURS[0],
     }
 
-    links = [link for link in view_links(graph, documents, hues) if link.kind == "refers_to"]
+    links = view_links(graph, documents, hues, PURPLE_NIGHT.structure_colour)
+    references = [link for link in links if link.kind == "refers_to"]
 
-    assert [(link.source, link.cross, link.colour) for link in links] == [
+    assert [(link.source, link.cross, link.colour) for link in references] == [
         ("sabbatical-s1", True, CROSS_COLOURS[0]),
         ("cao-s1", False, "rgba(76,201,240,0.4)"),
     ]
@@ -130,18 +134,18 @@ def test_page_counts_the_references_and_those_across() -> None:
         reference("cao-s1", "cao-h7"),
     )
 
-    page = render_page(graph, TEMPLATE)
+    page = render_page(graph, TEMPLATE, PURPLE_NIGHT)
 
-    assert page.startswith("<b>3</b><b>2</b><b>2</b><b>2</b><i>ee7b973c</i>")
+    assert "<b>3</b><b>2</b><b>2</b><b>2</b><i>ee7b973c</i>" in page
     assert "sabbatical → cao <b>2</b>" in page
 
 
 def test_closing_script_tag_in_a_label_cannot_end_the_script() -> None:
     graph = make_graph(reference("sabbatical-s1", "cao-s1", words="</script><b>artikel 7.1"))
 
-    page = render_page(graph, TEMPLATE)
+    page = render_page(graph, TEMPLATE, PURPLE_NIGHT)
 
-    assert page.count("</script>") == 1
+    assert page.count("</script>") == 2
     words = [link["words"] for link in page_data(page)["links"] if link["kind"] == "refers_to"]
     assert words == [["</script><b>artikel 7.1"]]
 
@@ -154,7 +158,7 @@ def test_other_kinds_are_left_out() -> None:
         update={"nodes": (*graph.nodes, concept), "edges": (*graph.edges, about)}
     )
 
-    data = page_data(render_page(graph, TEMPLATE))
+    data = page_data(render_page(graph, TEMPLATE, PURPLE_NIGHT))
 
     assert "c-sabbatical" not in {node["id"] for node in data["nodes"]}
     assert {link["kind"] for link in data["links"]} == {"part_of", "refers_to"}
@@ -171,6 +175,36 @@ def test_tool_writes_the_page(tmp_path: Path) -> None:
     assert code == 0
     assert "CORPUS ee7b973c" in page
     assert re.search(r"__[A-Z_]+__", page) is None
+
+
+def test_style_sets_the_colours_of_the_page() -> None:
+    graph = make_graph(reference("sabbatical-s1", "cao-s1"))
+
+    page = render_page(graph, TEMPLATE, POLBOT)
+
+    assert "--accent: 75, 165, 82;" in page
+    assert '"gridCentre": "#4ba552"' in page
+    assert POLBOT.cross_colours[0] in page
+
+
+def test_page_takes_the_polbot_style_without_the_option(tmp_path: Path) -> None:
+    graph_file = tmp_path / "graph.json"
+    graph_file.write_text(make_graph().model_dump_json())
+    out = tmp_path / "graph-view.html"
+
+    main(["--in", str(graph_file), "--out", str(out)])
+
+    assert "--accent: 75, 165, 82;" in out.read_text(encoding="utf-8")
+
+
+def test_style_option_picks_purple_night(tmp_path: Path) -> None:
+    graph_file = tmp_path / "graph.json"
+    graph_file.write_text(make_graph().model_dump_json())
+    out = tmp_path / "graph-view.html"
+
+    main(["--in", str(graph_file), "--out", str(out), "--style", "purple-night"])
+
+    assert "--accent: 76, 201, 240;" in out.read_text(encoding="utf-8")
 
 
 def test_missing_graph_file_exits_with_one(tmp_path: Path) -> None:
