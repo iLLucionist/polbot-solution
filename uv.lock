@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 members = [
     "polbot-contracts",
     "polbot-corpus",
+    "polbot-eval",
     "polbot-orchestrator",
 ]
 
@@ -1306,6 +1307,25 @@ requires-dist = [
     { name = "python-docx", specifier = ">=1.2.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "tiktoken", specifier = ">=0.14.0" },
+]
+
+[[package]]
+name = "polbot-eval"
+version = "0.1.0"
+source = { editable = "evals" }
+dependencies = [
+    { name = "polbot-contracts" },
+    { name = "polbot-corpus" },
+    { name = "polbot-orchestrator" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "polbot-contracts", editable = "packages/contracts" },
+    { name = "polbot-corpus", editable = "corpus" },
+    { name = "polbot-orchestrator", editable = "apps/orchestrator" },
+    { name = "pydantic", specifier = ">=2.14.4" },
 ]
 
 [[package]]

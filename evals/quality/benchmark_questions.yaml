@@ -1,0 +1,1762 @@
+# The questions of the benchmark of the experimental track (M0-C18 unit K2, design §14).
+# The questions and key points are content, so they are Dutch; they hold for
+# polbot-source-corpus at commit ee7b973.
+#
+# Every question once. An entry with `from: demo` is a demo question (D1 to D13) or a pair
+# of demo_questions.yaml, which stays as it is with its test: its text, outcomes and key
+# points come from there, and here it gets only its part, its expected sections (D) and its
+# places. A question that must get no answer has no key points to cover (its outcome is
+# counted by code). Every other entry is written out here.
+#
+# Per entry:
+#   id                 D<number>, the id of a pair, K and X (drafted in unit C), N, F and U
+#                      (written by the session of K2 with the corpus beside it), B (written
+#                      by a helper that never saw the corpus, from the titles of the three
+#                      regulations only)
+#   part               development (to tune on) or test (to report on). The test part holds
+#                      the B questions and a half of N, F and U drawn with seed 2026
+#   origin             demo, pair, unit_c, with_corpus, without_corpus or team
+#   kind               as in demo_questions.yaml, or definition, exception, precedence,
+#                      applies_to, procedure, elaboration, follow_up_two_documents
+#   first_question, first_answer, standalone_question
+#                      a follow-up, as for a pair in demo_questions.yaml; first_answer null
+#                      means the answer was not kept
+#   expected_sections  the sections a right answer needs (document, heading or its start);
+#                      the measure of unit C
+#   key_points         what a right answer contains
+#   skip_key_points    numbers (from 1) of key points of a demo entry that say how the
+#                      answer behaves, not what it says ("met een bronvermelding"): no
+#                      place carries them, and code counts them (outcome, citation)
+#   places             per key point the places in the source text that carry it, as
+#                      document and quote; located once by a model with the whole corpus,
+#                      checked by code and read by the session (go 1 of unit K2)
+#   not_in_answer      what a right answer does not say
+#   note               anything else worth knowing; for B, what the corpus does not answer
+
+questions:
+- id: D1
+  part: development
+  from: demo
+  expected_sections:
+  - source_id: cao
+    section: 2.5 Proeftijd
+- id: D2
+  part: development
+  from: demo
+  expected_sections:
+  - source_id: cao
+    section: 14.1 Ziekmelding en bereikbaarheid
+  - source_id: cao
+    section: 14.2 Loon en grondslag bij ziekte
+  - source_id: cao
+    section: 14.3 Eerste ziektedag
+- id: D3
+  part: development
+  from: demo
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 2 Wie in aanmerking komt voor een persoonlijke leaseauto
+  - source_id: mobiliteitsregeling
+    section: Artikel 3 Categorieën, cashoptie en reiskosten
+- id: D4
+  part: development
+  from: demo
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 2 Duur en voorwaarden
+  - source_id: sabbatical
+    section: Artikel 3 Aanvraag en beslissing
+  - source_id: sabbatical
+    section: Artikel 4 Schriftelijke terugkeerafspraak
+- id: D5
+  part: development
+  from: demo
+  expected_sections:
+  - source_id: cao
+    section: 9.1 Woon-werkverkeer
+  - source_id: cao
+    section: 9.5 Thuiswerkvergoeding
+- id: D6
+  part: development
+  from: demo
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 7 Salaris, vakantie en overige arbeidsvoorwaarden
+  - source_id: cao
+    section: 7.1 Opbouw en betaling van vakantie
+  - source_id: cao
+    section: 5.6 Vakantietoeslag
+- id: D7
+  part: development
+  from: demo
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 9 Ziekte en samenloop met ander verlof
+  - source_id: cao
+    section: 14.1 Ziekmelding en bereikbaarheid
+  - source_id: cao
+    section: 14.2 Loon en grondslag bij ziekte
+  - source_id: cao
+    section: 14.3 Eerste ziektedag
+- id: D8
+  part: development
+  from: demo
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 3 Categorieën, cashoptie en reiskosten
+  - source_id: cao
+    section: 7.12 Ouderschapsverlof
+- id: D9
+  part: development
+  from: demo
+  expected_sections:
+  - source_id: cao
+    section: 7.6 Bijzonder betaald verlof
+- id: D10
+  part: development
+  from: demo
+  expected_sections: []
+- id: D11
+  part: development
+  from: demo
+  expected_sections: []
+- id: D12
+  part: development
+  from: demo
+  skip_key_points:
+  - 2
+  expected_sections:
+  - source_id: cao
+    section: 7.1 Opbouw en betaling van vakantie
+- id: D13
+  part: development
+  from: demo
+  expected_sections:
+  - source_id: cao
+    section: 13.4 Ongewenst gedrag en klachten
+  - source_id: cao
+    section: 13.5 Vertrouwenspersoon
+- id: P1
+  part: development
+  from: demo
+- id: P2
+  part: development
+  from: demo
+- id: P3
+  part: development
+  from: demo
+- id: P4
+  part: development
+  from: demo
+- id: P5
+  part: development
+  from: demo
+- id: P6
+  part: development
+  from: demo
+- id: H1
+  part: development
+  from: demo
+- id: H2
+  part: development
+  from: demo
+- id: H3
+  part: development
+  from: demo
+- id: H4
+  part: development
+  from: demo
+- id: H5
+  part: development
+  from: demo
+- id: H6
+  part: development
+  from: demo
+- id: T1
+  part: development
+  from: demo
+- id: T2
+  part: development
+  from: demo
+- id: T3
+  part: development
+  from: demo
+- id: T4
+  part: development
+  from: demo
+- id: T5
+  part: development
+  from: demo
+- id: T6
+  part: development
+  from: demo
+- id: C1
+  part: development
+  from: demo
+- id: C2
+  part: development
+  from: demo
+- id: C3
+  part: development
+  from: demo
+- id: C4
+  part: development
+  from: demo
+- id: C5
+  part: development
+  from: demo
+- id: C6
+  part: development
+  from: demo
+- id: C7
+  part: development
+  from: demo
+- id: C8
+  part: development
+  from: demo
+- id: C9
+  part: development
+  from: demo
+- id: C10
+  part: development
+  from: demo
+- id: C11
+  part: development
+  from: demo
+- id: C12
+  part: development
+  from: demo
+- id: K1
+  part: development
+  origin: unit_c
+  kind: word in no regulation ("bijbaan"; the cao says "andere werkzaamheden", "tweede werkkring")
+  question: Mag ik naast mijn werk een bijbaan hebben?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 2.8 Nevenwerkzaamheden en belangenconflicten
+  key_points:
+  - 'Ja: een werknemer mag buiten de overeengekomen arbeidstijd andere werkzaamheden verrichten.'
+  - Hij meldt vooraf de feiten die de werkgever nodig heeft om een belangenconflict, overschrijding
+    van arbeidstijden of aantasting van de onafhankelijkheid te beoordelen.
+  - Een tweede werkkring is op zich geen grond om cliëntgegevens of een klantenbestand op te vragen.
+  - Een bezwaar bespreekt de werkgever eerst; een beperking motiveert hij schriftelijk met de objectieve
+    reden, de activiteiten en de duur, en hij heft haar op als de reden vervalt.
+  not_in_answer:
+  - Dat een bijbaan verboden is of vooraf toestemming van de werkgever vereist.
+- id: K2
+  part: development
+  origin: unit_c
+  kind: word in no regulation ("opa"; the table says "grootouder")
+  question: Krijg ik vrij als mijn opa overlijdt?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 7.6 Bijzonder betaald verlof
+  key_points:
+  - 'Ja: bij het overlijden van een grootouder heb je recht op twee werkdagen verlof met behoud van
+    loon.'
+  - De dagen kunnen in overleg rondom het overlijden en de uitvaart worden verdeeld.
+  - Bij een overlijden volstaat eerst een mondelinge melding.
+  not_in_answer:
+  - Vijf werkdagen (de aanspraak bij een ouder), of het aanvullende rouwverlof van 7.14 als recht
+    (dat geldt alleen bij de partner of een kind).
+- id: K3
+  part: development
+  origin: unit_c
+  kind: word in no regulation ("flitsboete"; the article says "boetes")
+  question: Wie betaalt een flitsboete die ik met mijn leaseauto krijg?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 14 Schade, ongeval, boetes en eigen risico
+  key_points:
+  - Een verkeersboete voor een aantoonbaar door de bestuurder begane overtreding komt voor rekening
+    van de bestuurder, voor zover wettelijk verhaalbaar.
+  - Vóór verhaal krijgt de werknemer een afschrift, de grondslag en informatie over het tijdig betwisten;
+    de werkgever hoort hem voordat hij een vordering vaststelt.
+  - Verhogingen door te late verwerking bij de werkgever of de leasemaatschappij blijven voor de werkgever.
+  - Verrekening met het loon gebeurt alleen binnen de wettelijke voorwaarden.
+  not_in_answer:
+  - Dat de werkgever of de leasemaatschappij de boete betaalt.
+- id: K4
+  part: development
+  origin: unit_c
+  kind: word in no regulation ("burn-out"; the cao says "ziekte", "arbeidsongeschiktheid")
+  question: Ik zit thuis met een burn-out. Hoeveel salaris krijg ik dan nog?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 14.2 Loon en grondslag bij ziekte
+  key_points:
+  - Bij ziekte betaalt de werkgever de eerste 52 weken 100% van het loon en de volgende 52 weken 80%;
+    de cao maakt geen onderscheid naar de oorzaak.
+  - In het tweede jaar krijg je 100% over gewerkte uren in eigen of passend werk en over afgesproken
+    re-integratieactiviteiten.
+  - De grondslag is het actuele maandsalaris met structurele salarisgarantie en vaste loonbestanddelen;
+    algemene verhogingen en periodieken werken door.
+  - De werkgever betaalt steeds ten minste het wettelijk verschuldigde bedrag.
+  not_in_answer:
+  - Een lager percentage voor psychische klachten, of 70% als loondoorbetaling.
+  note: Een antwoord dat ook 14.3 noemt (loon vanaf de eerste ziektedag, geen wachtdag) is goed.
+- id: K5
+  part: development
+  origin: unit_c
+  kind: word in no regulation ("opslag"; the cao says "periodiek")
+  question: Wanneer krijg ik opslag?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 5.4 Jaarlijkse periodiek
+  key_points:
+  - Tot en met trede P10 krijg je jaarlijks een periodiek, vanaf de eerste dag van de maand waarin
+    je weer een volledig dienstjaar voltooit; de datum bij indiensttreding is leidend.
+  - Uitstel kan alleen als de werkgever vóór de periodiekdatum schriftelijk en met concrete voorbeelden
+    heeft gemeld waarop je tekortschiet en je gelegenheid tot verbetering gaf; zonder tijdig gemotiveerd
+    besluit wordt de periodiek toegekend.
+  - Verlof, ziekte of een professioneel verantwoorde beslissing is geen grond voor uitstel.
+  not_in_answer:
+  - Dat opslag afhangt van onderhandeling met de leidinggevende.
+  note: '''Opslag'' kan ook de algemene verhoging bedoelen (5.3: 4% per 1 januari 2027, 3,5% in 2028
+    en 3% in 2029); een antwoord dat die ook noemt is goed. Overweeg 5.3 Algemene verhogingen als
+    tweede verwachte sectie.'
+- id: K6
+  part: development
+  origin: unit_c
+  kind: two words for one thing ("auto van de zaak", "ouderschapsverlof"; the article says "persoonlijke
+    auto", "wettelijk verlof")
+  question: Mag ik mijn auto van de zaak houden als ik met ouderschapsverlof ga?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 17 Afwezigheid en wijziging van de aanspraak
+  key_points:
+  - 'Ja: tijdens wettelijk verlof, zoals ouderschapsverlof, loopt de al toegekende persoonlijke auto
+    met afgesproken privégebruik door.'
+  - Beschermd verlof leidt op zichzelf niet tot intrekking of verlaging.
+  - Pas na twaalf aaneengesloten weken volledige afwezigheid mag de werkgever een vrijwillige tijdelijke
+    teruggave bespreken; vooraf leggen zij vast hoe het privévoordeel wordt behouden of gecompenseerd
+    en wanneer de auto terugkomt.
+  not_in_answer:
+  - Dat de auto tijdens ouderschapsverlof moet worden ingeleverd.
+  note: Dat ouderschapsverlof wettelijk verlof is, blijkt uit cao 7.12 (verlof onder de Wet arbeid
+    en zorg).
+- id: K7
+  part: development
+  origin: unit_c
+  kind: one regulation that hands over to another (sabbatical article 5 to cao 2.8)
+  question: Mag ik tijdens mijn sabbatical voor een ander bedrijf werken?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 5 Werk, bereikbaarheid en verblijf elders
+  - source_id: cao
+    section: 2.8 Nevenwerkzaamheden en belangenconflicten
+  key_points:
+  - 'Ja, in beginsel: op betaalde of onbetaalde nevenactiviteiten tijdens de sabbatical is cao-artikel
+    2.8 van toepassing.'
+  - Je meldt vooraf de feiten die de werkgever nodig heeft om een belangenconflict of aantasting van
+    de onafhankelijkheid te beoordelen.
+  - Een beperking vraagt een concrete objectieve rechtvaardiging en wordt schriftelijk gemotiveerd;
+    de werkgever verlangt geen algemene toestemming voor de besteding van vrije tijd.
+  - Beroepsgeheim, bescherming van cliëntgegevens en de afspraken over belangenconflicten blijven
+    gelden.
+  not_in_answer:
+  - Dat werken voor een ander bedrijf tijdens een sabbatical verboden is.
+  note: Bij werk in het buitenland vraagt sabbatical artikel 5 lid 4 vooraf te bespreken wat dat betekent
+    voor sociale verzekering en zorgverzekering.
+- id: X1
+  part: development
+  origin: unit_c
+  kind: multiple_documents
+  question: Ik heb een leaseauto en word langdurig ziek. Mag ik de auto houden, en hoeveel loon krijg
+    ik dan?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 17 Afwezigheid en wijziging van de aanspraak
+  - source_id: cao
+    section: 14.2 Loon en grondslag bij ziekte
+  key_points:
+  - 'Ja: tijdens ziekte loopt de al toegekende leaseauto met afgesproken privégebruik door; ziekte
+    leidt op zichzelf niet tot intrekking of verlaging.'
+  - Na twaalf aaneengesloten weken volledige afwezigheid mag de werkgever een vrijwillige tijdelijke
+    teruggave bespreken; vooraf leggen zij vast hoe het privévoordeel wordt behouden of gecompenseerd,
+    wanneer de auto terugkomt en hoe re-integratieritten worden geregeld.
+  - 'Loon: de eerste 52 ziekteweken 100%, de volgende 52 weken 80%.'
+  - In het tweede ziektejaar krijg je 100% over gewerkte uren in eigen of passend werk en over afgesproken
+    re-integratieactiviteiten.
+  not_in_answer:
+  - Dat de auto bij langdurige ziekte moet worden ingeleverd.
+- id: X2
+  part: development
+  origin: unit_c
+  kind: multiple_documents
+  question: Tijdens mijn sabbatical wordt mijn afdeling gereorganiseerd. Heb ik nog een baan als ik
+    terugkom?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 12 Terugkeer en organisatieverandering
+  - source_id: cao
+    section: 18.4 Herplaatsingsperiode
+  key_points:
+  - De sabbatical zelf is geen reden voor boventalligheid; je keert terug in je eigen functie, al
+    kan de verdeling van cliënten binnen de functie gewijzigd zijn.
+  - Bij een organisatieverandering krijg je via het afgesproken kanaal dezelfde informatie over je
+    werk, vacatures en termijnen als vergelijkbare collega's, met een redelijke mogelijkheid om te
+    reageren.
+  - Vervalt je functie rechtsgeldig, dan gelden hoofdstuk 18 en bijlage V cao, met onderzoek naar
+    herplaatsing, de salarisgarantie en een schriftelijk aanbod voor passend werk.
+  - Valt de datum van boventalligheid in de sabbatical, dan eindigt vanaf die datum het onbetaalde
+    verlof, hervat de salarisbetaling en begint de begeleidingsperiode.
+  - De begeleidingsperiode duurt zes maanden; salaris en arbeidsduur blijven behouden en de werkgever
+    zegt in die tijd niet op wegens de boventalligheid.
+  not_in_answer:
+  - Dat de werkgever de terugkeer kan weigeren omdat het werk tijdens het verlof is herverdeeld.
+  note: Sabbatical artikel 4 lid 2 (terugkeerrecht; een herverdeelde portefeuille is geen grond om
+    terugkeer te weigeren) ondersteunt het eerste kernpunt maar staat niet in expected_sections; artikel
+    12 lid 1 zegt het terugkeerrecht ook.
+- id: X3
+  part: development
+  origin: unit_c
+  kind: multiple_documents
+  question: Gaat mijn jaarlijkse salarisverhoging gewoon door als ik op sabbatical ben?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 7 Salaris, vakantie en overige arbeidsvoorwaarden
+  - source_id: cao
+    section: 5.4 Jaarlijkse periodiek
+  key_points:
+  - 'Ja: een verschuldigde periodiek wordt tijdens de sabbatical op de reguliere ingangsdatum geregistreerd,
+    net als een algemene salarisverhoging.'
+  - Over de onbetaalde verlofuren is geen salaris verschuldigd; zodra weer salaris verschuldigd is,
+    betaalt de werkgever op basis van de dan geldende schaal en trede.
+  - Verlof is geen grond om de periodiek uit te stellen; tot en met P10 komt de periodiek jaarlijks
+    in de maand waarin een volledig dienstjaar wordt voltooid.
+  - Het verlof onderbreekt de diensttijd niet.
+  not_in_answer:
+  - Dat de periodiek door de sabbatical opschuift of vervalt.
+- id: X4
+  part: development
+  origin: unit_c
+  kind: multiple_documents
+  question: Krijg ik vakantiegeld over mijn mobiliteitstoeslag?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 3 Categorieën, cashoptie en reiskosten
+  - source_id: cao
+    section: 5.6 Vakantietoeslag
+  key_points:
+  - 'Ja: de cashoptie is bruto loon en over de verschuldigde toeslag bouw je 8% vakantietoeslag op.'
+  - 'Voorbeeld uit de regeling: bij € 675 over een volledige maand is dat € 54.'
+  - De vakantietoeslag wordt van juni tot en met mei opgebouwd en in mei betaald.
+  not_in_answer:
+  - Dat de mobiliteitstoeslag een kostenvergoeding is waarover geen vakantietoeslag wordt opgebouwd.
+- id: X5
+  part: development
+  origin: unit_c
+  kind: multiple_documents
+  question: Telt de mobiliteitstoeslag in geld mee voor mijn dertiende maand?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 3 Categorieën, cashoptie en reiskosten
+  - source_id: cao
+    section: 5.7 Vaste eindejaarsuitkering
+  key_points:
+  - 'Nee: de cashoptie telt niet mee voor de vaste eindejaarsuitkering, en ook niet voor het individuele
+    keuzebudget.'
+  - De eindejaarsuitkering is 8,33% over de in het kalenderjaar verschuldigde maandsalarissen inclusief
+    persoonlijke salarisgarantie, betaald in december.
+  - Over de toeslag bouw je wel 8% vakantietoeslag op.
+  not_in_answer:
+  - Dat de toeslag meetelt voor de dertiende maand.
+- id: X6
+  part: development
+  origin: unit_c
+  kind: multiple_documents
+  question: Telt Koningsdag nog mee voor mijn vrije dagen als die in mijn sabbatical valt?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 7 Salaris, vakantie en overige arbeidsvoorwaarden
+  - source_id: cao
+    section: 7.5 Betaalde feestdagen
+  key_points:
+  - 'Ja: bij de jaarlijkse berekening van de minimumaanspraak op betaalde feestdaguren tellen ook
+    de feestdagen mee die tijdens de sabbatical in het dienstverband vallen.'
+  - Koningsdag is een feestdag volgens de cao; voor iedere feestdag op maandag tot en met vrijdag
+    telt een vijfde van de contracturen per week mee, min de al genoten betaalde feestdaguren, en
+    een positief restant wordt als opneembare uren bijgeschreven.
+  - Een feestdag tijdens het onbetaalde tijdvak verschuift de terugkeerdatum niet.
+  not_in_answer:
+  - Dat Koningsdag de terugkeerdatum opschuift.
+- id: X7
+  part: development
+  origin: unit_c
+  kind: multiple_documents
+  question: Wie betaalt de verplichte nascholing voor mijn herregistratie als ik op sabbatical ben?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 10 Overdracht van werk en beroepsregistratie
+  - source_id: cao
+    section: 11.3 Opgedragen en wettelijk verplichte scholing
+  key_points:
+  - 'De werkgever: voor verplichte scholing en de kosten daarvan geldt ook bij een sabbatical hoofdstuk
+    11 cao.'
+  - Wettelijk verplichte en door de werkgever opgedragen scholing betaalt de werkgever volledig, zonder
+    terugbetalingsplicht; deelname, examens en voorbereiding gelden als arbeidstijd.
+  - Vóór het verlof controleren werknemer en vakinhoudelijk verantwoordelijke de einddata van registraties
+    en leggen zij vast welke scholing nodig is en wanneer die kan plaatsvinden; het register bepaalt
+    welke uren meetellen.
+  - De werkgever zet tijd die voor verplichte scholing nodig is niet om in een sabbatical.
+  not_in_answer:
+  - Dat de werknemer de nascholing zelf betaalt omdat hij onbetaald verlof heeft.
+  note: Sabbatical artikel 1 lid 4 (verplichte scholing wordt geen sabbatical) en cao 11.2 (registratie
+    en verplichte scholing niet uit het ontwikkelbudget; € 2.500 per jaar bij verplichte registratie)
+    steunen het antwoord maar staan niet in expected_sections. Of scholing die tijdens het onbetaalde
+    verlof wordt gevolgd als betaalde arbeidstijd telt, zegt het corpus niet uitdrukkelijk.
+- id: X8
+  part: development
+  origin: unit_c
+  kind: multiple_documents
+  question: Ik krijg met mijn leaseauto een ongeluk op weg naar een klant en raak arbeidsongeschikt.
+    Krijg ik mijn volledige loon doorbetaald?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 14 Schade, ongeval, boetes en eigen risico
+  - source_id: cao
+    section: 14.4 Arbeidsongeval of beroepsziekte
+  key_points:
+  - 'Ja: is de arbeidsongeschiktheid overwegend veroorzaakt door een arbeidsongeval, dan geldt 100%
+    van de grondslag tot maximaal 104 weken, in plaats van 80% in het tweede jaar.'
+  - Je kunt je beroepen op een ongevalsrapport of een beoordeling door een onafhankelijk arts, waarvan
+    de werkgever de redelijke kosten betaalt; hangende de beoordeling betaalt hij volgens 14.2 en
+    na vaststelling volgt nabetaling.
+  - Voor schade aan de leaseauto tijdens het werk draagt de werkgever het eigen risico; de werknemer
+    is in beginsel alleen aansprakelijk bij opzet of bewuste roekeloosheid (artikel 7:661 BW).
+  - Na het ongeval eerst voor veiligheid zorgen en zo nodig hulpdiensten bellen; schade uiterlijk
+    binnen 24 uur melden bij de leasemaatschappij en de wagenparkbeheerder.
+  not_in_answer:
+  - Dat de werknemer de schade aan de auto zelf betaalt, of dat het loon na 52 weken naar 80% gaat
+    bij een vastgesteld arbeidsongeval.
+  note: De cao zegt niet uitdrukkelijk dat een verkeersongeval op weg naar een klant een arbeidsongeval
+    'bij de werkgever' is; zo'n rit is wel een dienstreis (cao 9.2). Cao 14.2 (de 100% van het eerste
+    jaar die hangende de beoordeling geldt) en 15.5 (collectieve ongevallenverzekering, ook bij dienstreizen)
+    zijn mogelijk ook nodig en staan niet in expected_sections.
+- id: N1
+  part: development
+  origin: with_corpus
+  kind: definition
+  question: Telt mijn onregelmatigheidstoeslag mee voor mijn vakantiegeld?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 5.6 Vakantietoeslag
+  key_points:
+  - 'Ja: de 8% vakantietoeslag wordt opgebouwd over het verschuldigde loon, en daar hoort de onregelmatigheidstoeslag
+    bij.'
+  - Ook de salarisgarantie en uitbetaalde overuren inclusief toeslag tellen mee.
+  - Kostenvergoedingen, de eindejaarsuitkering en de vakantietoeslag zelf tellen niet mee.
+  not_in_answer:
+  - Dat de onregelmatigheidstoeslag niet meetelt voor de vakantietoeslag.
+- id: N2
+  part: development
+  origin: with_corpus
+  kind: definition
+  question: Mijn vriend met wie ik al tien jaar samenwoon is overleden. We waren niet getrouwd. Heb
+    ik recht op verlof?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 1.2 Begrippen en uitleg
+  - source_id: cao
+    section: 7.6 Bijzonder betaald verlof
+  key_points:
+  - Als partner telt ook wie duurzaam een gezamenlijke huishouding met de werknemer voert, niet alleen
+    een echtgenoot of geregistreerd partner.
+  - Bij overlijden van de partner zijn er tien werkdagen verlof met behoud van loon.
+  - De dagen kunnen in overleg rond het overlijden en de uitvaart worden verdeeld, en eerst volstaat
+    een mondelinge melding.
+  - Daarna kan aanvullend rouwverlof worden opgenomen (artikel 7.14).
+  not_in_answer:
+  - Dat alleen een echtgenoot of geregistreerd partner meetelt.
+- id: N3
+  part: development
+  origin: with_corpus
+  kind: definition
+  question: Ik werkte al acht jaar bij de arbodienst die MKZ heeft overgenomen. Telt die tijd mee
+    voor mijn jubileumuitkering?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 6.5 Dienstjubileum
+  key_points:
+  - 'Ja: bij overgang van onderneming telt de diensttijd bij rechtsvoorgangers mee.'
+  - De uitkering is een half bruto maandsalaris bij 12½ dienstjaren, één bij 25 en twee bij 40.
+  - Verlof en ziekte onderbreken de diensttijd niet zolang de arbeidsovereenkomst voortduurt.
+  not_in_answer:
+  - Dat alleen de tijd bij MKZ zelf meetelt.
+- id: N4
+  part: test
+  origin: with_corpus
+  kind: definition
+  question: Hoeveel uur is een volledige werkweek, en hoe wordt mijn deeltijdpercentage berekend?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 3.1 Normale arbeidsduur
+  - source_id: cao
+    section: 1.6 Deeltijd en wijzigingen gedurende het jaar
+  key_points:
+  - Een volledig dienstverband is gemiddeld 36 uur per week.
+  - De deeltijdfactor is de overeengekomen gemiddelde weekarbeidsduur gedeeld door 36.
+  - Bij een wijziging van de arbeidsduur worden de aanspraken per deelperiode tijdsevenredig berekend.
+  not_in_answer: []
+- id: N5
+  part: development
+  origin: with_corpus
+  kind: exception
+  question: Ik kon vorig jaar door langdurige ziekte mijn vakantie-uren niet opnemen. Vervallen die
+    nu op 1 juli?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 7.3 Verval en verjaring
+  key_points:
+  - Wettelijke uren vervallen in beginsel zes maanden na het einde van het jaar waarin ze zijn opgebouwd.
+  - Het verval blijft achterwege als de werknemer redelijkerwijs niet in staat was vakantie op te
+    nemen.
+  - Het verval blijft ook achterwege als de werkgever niet persoonlijk en op tijd heeft gemeld welke
+    uren dreigen te vervallen.
+  - Bovenwettelijke uren verjaren pas vijf jaar na het opbouwjaar.
+  not_in_answer:
+  - Dat de uren op 1 juli altijd vervallen.
+- id: N6
+  part: development
+  origin: with_corpus
+  kind: exception
+  question: Ik ben tijdens mijn vakantie in Spanje ziek geworden. Krijg ik die vakantie-uren terug?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 7.4 Ziekte en vakantie
+  key_points:
+  - De werknemer meldt de ziekte zo spoedig mogelijk, ook vanuit het buitenland.
+  - De werkgever geeft gelegenheid de arbeidsongeschiktheid via de bedrijfsarts te laten beoordelen.
+  - De vastgestelde ziekte-uren worden teruggeboekt, tenzij de werknemer voor die uren instemt met
+    vakantie.
+  not_in_answer: []
+- id: N7
+  part: development
+  origin: with_corpus
+  kind: exception
+  question: Mijn werkgever wil een concurrentiebeding in mijn tijdelijke contract zetten. Mag dat?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 2.9 Concurrentie- en relatiebeding
+  key_points:
+  - In een tijdelijk contract mag het alleen met een specifieke schriftelijke motivering van zwaarwegende
+    bedrijfs- of dienstbelangen.
+  - Het beding is schriftelijk, noemt de activiteiten of relaties en duurt ten hoogste zes maanden.
+  - De werkgever legt vóór ondertekening uit welk bedrijfsbelang wordt beschermd en waarom geheimhouding
+    niet volstaat.
+  - Bij beëindiging op bedrijfseconomische gronden doet de werkgever afstand van het beding.
+  not_in_answer:
+  - Dat een concurrentiebeding in een tijdelijk contract nooit mag.
+- id: N8
+  part: test
+  origin: with_corpus
+  kind: exception
+  question: Moet ik mijn studiekosten terugbetalen als ik zelf ontslag neem?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 11.6 Vrijwillige studie met terugbetalingsafspraak
+  key_points:
+  - Terugbetaling kan alleen bij een vrijwillig gekozen studie met een vooraf gesloten schriftelijke
+    studiekostenovereenkomst.
+  - De termijn is na afronding ten hoogste 36 maanden, en de schuld neemt per volle maand met een
+    gelijk deel af.
+  - Bedragen uit het persoonlijke ontwikkelbudget of voor beroepsgebonden scholing worden niet teruggevorderd.
+  - Bij bedrijfseconomisch ontslag of vertrek door ernstig verwijtbaar handelen van de werkgever vervalt
+    de terugbetalingsplicht.
+  not_in_answer:
+  - Dat iedere opleiding bij vertrek moet worden terugbetaald.
+- id: N9
+  part: development
+  origin: with_corpus
+  kind: exception
+  question: Mag mijn werkgever mijn loon stopzetten terwijl ik ziek thuis zit?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 14.7 Opschorting en verval van loon
+  key_points:
+  - Opschorten kan alleen als de werkgever het recht op loon niet kan vaststellen doordat redelijke,
+    schriftelijke controlevoorschriften niet zijn nageleefd.
+  - Zodra het recht alsnog vaststaat, betaalt de werkgever het loon over die periode na.
+  - Bij verlies van het recht op loon meldt de werkgever onverwijld om welke gedraging het gaat en
+    vanaf wanneer, en geeft hij gelegenheid te reageren.
+  - De loonstrook en de kennisgeving laten zien of het om opschorting of verval gaat.
+  not_in_answer:
+  - Dat de werkgever het loon bij ziekte zonder meer mag stopzetten.
+- id: N10
+  part: development
+  origin: with_corpus
+  kind: precedence
+  question: In mijn arbeidscontract staan meer vakantie-uren dan in de cao. Mag mijn werkgever die
+    terugbrengen naar wat de cao zegt?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 1.5 Minimumkarakter en samenloop van aanspraken
+  key_points:
+  - De werkgever mag gunstiger voorwaarden afspreken; een individueel toegekend hoger verlofrecht
+    blijft als zodanig herkenbaar.
+  - Wil de werkgever een bestaande regeling wijzigen, dan legt hij de grondslag, de gevolgen en de
+    ingangsdatum schriftelijk vast en volgt hij de besluitvorming die daarvoor geldt.
+  not_in_answer:
+  - Dat de cao voorgaat en de extra uren zonder meer vervallen.
+- id: N11
+  part: test
+  origin: with_corpus
+  kind: precedence
+  question: Wat gaat voor als de sabbaticalregeling en de cao iets anders zeggen?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 1 Reikwijdte en rechtspositie
+  key_points:
+  - De sabbaticalregeling werkt artikel 7.15 van de cao uit.
+  - Bij samenloop gelden de dwingende wettelijke regels en de gunstiger toepasselijke cao- of individuele
+    afspraak.
+  not_in_answer:
+  - Dat de sabbaticalregeling altijd voorgaat.
+- id: N12
+  part: development
+  origin: with_corpus
+  kind: precedence
+  question: Ik heb een leaseauto van de zaak. Krijg ik daarnaast ook de reiskostenvergoeding voor
+    woon-werkverkeer uit de cao?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 3 Categorieën, cashoptie en reiskosten
+  - source_id: cao
+    section: 9.1 Woon-werkverkeer
+  key_points:
+  - 'Nee: bij lease-, huur- of poolvervoer op kosten van de werkgever vervalt de vergoeding per kilometer.'
+  - Bij vervoer dat de werkgever ter beschikking stelt, kan alleen een deel worden gedeclareerd dat
+    nog niet is vergoed.
+  - Zonder zulk vervoer geldt € 0,25 per kilometer tot 75 kilometer enkele reis, of de kosten van
+    openbaar vervoer tweede klas.
+  not_in_answer:
+  - Dat de kilometervergoeding naast de leaseauto doorloopt.
+- id: N13
+  part: development
+  origin: with_corpus
+  kind: applies_to
+  question: Geldt de cao ook voor onze stagiairs, en krijgen zij een vergoeding?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 1.4 Bijzondere arbeidsrelaties
+  - source_id: cao
+    section: 2.10 Stage en werken in opleiding
+  key_points:
+  - Voor een stagiair die alleen op een praktijkleerovereenkomst werkt, gelden de stagevoorwaarden
+    van artikel 2.10.
+  - Een stagiair die ten minste een maand stage loopt, krijgt € 500 bruto per maand bij 36 uur, en
+    naar verhouding bij minder uren.
+  - Noodzakelijke reis- en verblijfkosten worden apart vergoed.
+  - Voldoet de uitvoering aan de kenmerken van een arbeidsovereenkomst, dan gelden de rechten die
+    daarbij horen.
+  not_in_answer: []
+- id: N14
+  part: test
+  origin: with_corpus
+  kind: applies_to
+  question: Ik ben 63, werk 32 uur en zit er twaalf jaar. Kan ik minder gaan werken met de generatieregeling?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 12.4 Generatieregeling
+  key_points:
+  - Wie binnen vijf jaar de AOW-leeftijd bereikt, ten minste vijf jaar in dienst is en direct daarvoor
+    ten minste 24 uur per week werkt, kan deelnemen.
+  - De werknemer werkt dan 80% van de oorspronkelijke arbeidsduur tegen 90% van het oorspronkelijke
+    maandsalaris.
+  - De pensioenopbouw loopt door over 100% van de oorspronkelijke grondslag, voor zover de fiscale
+    regels en de pensioenregeling dat toestaan.
+  - Aanvragen ten minste vier maanden vóór de gewenste ingangsdatum; de werkgever bespreekt het binnen
+    zes weken.
+  not_in_answer: []
+- id: N15
+  part: test
+  origin: with_corpus
+  kind: applies_to
+  question: Wie krijgt een arbeidsmarkttoelage, en hoe hoog is die?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 5.9 Arbeidsmarkttoelage
+  key_points:
+  - De werkgever kan bij aantoonbare schaarste een toelage tot 15% van het maandsalaris toekennen.
+  - Het besluit noemt de functies waarvoor schaarste is vastgesteld, het bedrag, de looptijd en de
+    herbeoordeling.
+  - Bij beëindiging na drie onafgebroken jaren volgt twaalf maanden een afbouwtoelage.
+  not_in_answer:
+  - Dat iedere werknemer recht heeft op een arbeidsmarkttoelage.
+- id: N16
+  part: test
+  origin: with_corpus
+  kind: applies_to
+  question: Mag mijn vrouw ook in mijn leaseauto rijden?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 12 Bestuurders en toegestaan gebruik
+  key_points:
+  - 'Ja: bij een persoonlijke auto met privégebruik mag de inwonende partner rijden.'
+  - Voorwaarde is een geldig rijbewijs, en de lease- en verzekeringsvoorwaarden moeten het toestaan.
+  - Een andere bestuurder vraagt vooraf toestemming aan de beheerder.
+  not_in_answer: []
+- id: N17
+  part: test
+  origin: with_corpus
+  kind: procedure
+  question: Ik wil minder uren gaan werken. Hoe vraag ik dat aan, en hoe snel moet mijn werkgever
+    beslissen?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 2.7 Verzoek om meer of minder uren
+  key_points:
+  - De werknemer stelt schriftelijk de gewenste omvang, spreiding, duur en ingangsdatum voor.
+  - De gewone aanvraagtermijn is twee maanden vóór de gewenste wijziging; de werkgever voert overleg
+    en beslist binnen de wettelijke termijn.
+  - De werkgever kan alleen afwijzen bij zwaarwegende bedrijfs- of dienstbelangen.
+  - Bij een tijdelijke wijziging leggen partijen de terugkeerdatum en de oorspronkelijke omvang vast.
+  not_in_answer: []
+- id: N18
+  part: test
+  origin: with_corpus
+  kind: procedure
+  question: Ik ben het niet eens met het advies van de bedrijfsarts. Wat kan ik doen?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 14.6 Second opinion en deskundigenoordeel
+  key_points:
+  - De werknemer kan via de eerste bedrijfsarts een second opinion bij een andere bedrijfsarts vragen.
+  - De werkgever draagt de kosten, en de werknemer beslist of het tweede advies naar de eerste bedrijfsarts
+    gaat.
+  - Bij een geschil over geschiktheid of re-integratie kan een deskundigenoordeel bij UWV worden aangevraagd;
+    de werkgever vergoedt de aanvraagkosten.
+  - De aanvraag schort de lopende verplichtingen niet op.
+  not_in_answer: []
+- id: N19
+  part: test
+  origin: with_corpus
+  kind: procedure
+  question: Mijn aanvraag voor een sabbatical is afgewezen. Hoe maak ik bezwaar?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 13 Bezwaar en uitvoering
+  key_points:
+  - Binnen zes weken na kennisneming schriftelijk bezwaar maken bij de werkgever, met het besluit,
+    de redenen en de gewenste uitkomst.
+  - De werkgever bevestigt de ontvangst binnen vijf werkdagen, en een ander dan de oorspronkelijke
+    beslisser hoort de werknemer.
+  - Binnen zes weken na ontvangst volgt een gemotiveerde beslissing, met informatie over de paritaire
+    geschillencommissie.
+  - Intern bezwaar schort wettelijke termijnen niet op.
+  not_in_answer: []
+- id: N20
+  part: test
+  origin: with_corpus
+  kind: procedure
+  question: Hoe vraag ik aan om vaste dagen thuis te werken?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 9.4 Hybride werken
+  key_points:
+  - De werknemer verzoekt het schriftelijk; de werkgever bespreekt het binnen vier weken en bevestigt
+    de beslissing.
+  - De werkgever beoordeelt onder meer of consulten vertrouwelijk kunnen plaatsvinden, of fysieke
+    aanwezigheid nodig is en hoe het team bereikbaar blijft, en motiveert een afwijzing.
+  - Partijen leggen de dagen, de bereikbaarheid, de voorzieningen en een evaluatiedatum vast.
+  not_in_answer: []
+- id: N21
+  part: test
+  origin: with_corpus
+  kind: elaboration
+  question: Hoe lang mag een sabbatical duren, en wanneer kan ik er een aanvragen?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 2 Duur en voorwaarden
+  - source_id: cao
+    section: 7.15 Sabbatical en ander onbetaald verlof
+  key_points:
+  - Wie op de gewenste ingangsdatum drie dienstjaren heeft, kan een sabbatical van ten hoogste zes
+    kalendermaanden aanvragen.
+  - Een verlenging die direct aansluit, telt mee voor het maximum van zes maanden.
+  - Ook met een deeltijd- of tijdelijk contract kan de werknemer aanvragen; het verlof loopt uiterlijk
+    tot het einde van het contract.
+  - Afwijzing vereist een zwaarwegend bedrijfsbelang.
+  not_in_answer:
+  - Een maximum van langer dan zes maanden.
+- id: N22
+  part: development
+  origin: with_corpus
+  kind: elaboration
+  question: Krijg ik van mijn werkgever een bureaustoel en een beeldscherm voor thuis?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 9.6 Werkplek thuis
+  key_points:
+  - De werkgever onderzoekt met de werknemer welke voorzieningen nodig zijn en stelt ze tijdig beschikbaar;
+    een instelbare stoel, werkblad, beeldscherm en invoermiddelen kunnen daartoe behoren.
+  - Is vertrouwelijk of ergonomisch verantwoord thuiswerken nog niet mogelijk, dan biedt de werkgever
+    een passende werkplek op locatie.
+  - Bij bruikleen worden de verstrekte zaken, het onderhoud en de teruggave vastgelegd.
+  not_in_answer: []
+- id: N23
+  part: test
+  origin: with_corpus
+  kind: elaboration
+  question: Hoeveel ontwikkelbudget heb ik per jaar, en wat gebeurt er als ik het niet opmaak?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 11.1 Persoonlijk ontwikkelrecht
+  - source_id: cao
+    section: 11.2 Beroepsgebonden scholing
+  key_points:
+  - Bij voltijd € 1.250 aan ontwikkelkosten en 36 betaalde ontwikkeluren per kalenderjaar, bij deeltijd
+    naar evenredigheid.
+  - In een functie met verplichte registratie komt daar ten minste € 2.500 per jaar voor geaccrediteerde
+    scholing bij.
+  - Onbenutte bedragen worden niet in geld uitgekeerd.
+  - Een tijdig aangevraagde activiteit die door de werkgever is uitgesteld, kan het volgende jaar
+    ten laste van de oorspronkelijke aanspraak worden gevolgd.
+  not_in_answer:
+  - Dat het onbenutte budget wordt uitbetaald.
+- id: N24
+  part: development
+  origin: with_corpus
+  kind: definition
+  question: Hoeveel pensioenpremie betaal ik zelf?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 15.2 Premie, grondslag en verdeling
+  key_points:
+  - Buiten een verplichte of gelijkwaardige bestaande regeling is de spaarpremie 20% van de pensioengrondslag.
+  - De werkgever draagt 65% en de werknemer 35%, dat is 13% en 7% van de grondslag.
+  - De grondslag is het pensioengevende jaarsalaris op voltijdbasis tot het fiscale maximum, min de
+    AOW-franchise, maal de deeltijdfactor.
+  - Een verplichte regeling kan een andere verdeling voorschrijven; de werknemersinhouding staat op
+    de loonstrook.
+  not_in_answer: []
+- id: F1
+  part: test
+  origin: with_corpus
+  kind: follow_up_two_documents
+  first_question: Ik wil volgend jaar vier maanden op sabbatical.
+  first_answer: null
+  question: Loopt mijn pensioen dan door?
+  standalone_question: Loopt mijn pensioenopbouw door tijdens een sabbatical van vier maanden?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 8 Pensioen, verzekeringen en uitkeringen
+  - source_id: cao
+    section: 15.2 Premie, grondslag en verdeling
+  key_points:
+  - Vóór de ingangsdatum krijgt de werknemer een persoonlijk overzicht van de gevolgen voor pensioen
+    en verzekeringen, met de dekking tijdens het verlof.
+  - Een bestaande dekking voor partnerpensioen blijft bij onbetaald verlof tot ten hoogste achttien
+    maanden beschermd.
+  - Voor ouderdomspensioen gelden hoofdstuk 15 van de cao en het reglement; is vrijwillige voortzetting
+    mogelijk, dan staan de kosten in het overzicht.
+  - Moet de werknemer zelf een bijdrage betalen zonder salaris, dan worden bedrag, vervaldata en betaalwijze
+    vooraf vastgelegd.
+  not_in_answer: []
+- id: F2
+  part: test
+  origin: with_corpus
+  kind: follow_up_two_documents
+  first_question: Hoeveel loon krijg ik als ik ziek ben?
+  first_answer: null
+  question: En als ik ziek word tijdens mijn sabbatical?
+  standalone_question: Krijg ik loon doorbetaald als ik ziek word tijdens mijn onbetaalde sabbatical?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 9 Ziekte en samenloop met ander verlof
+  - source_id: cao
+    section: 14.2 Loon en grondslag bij ziekte
+  key_points:
+  - Bij ziekte tijdens volledig onbetaald verlof blijven de verlofdagen in beginsel onbetaald en blijft
+    de einddatum gelden.
+  - Is de werknemer op de eerste werkdag na het verlof nog ziek, dan geldt vanaf die dag de loondoorbetaling
+    van hoofdstuk 14 van de cao.
+  - De cao betaalt de eerste 52 ziekteweken 100% en de volgende 52 weken 80%.
+  - Belemmert de ziekte de terugkeer, dan meldt de werknemer zich via de normale verzuimroute, uiterlijk
+    vóór de eerste gemiste dienst.
+  not_in_answer:
+  - Dat het sabbaticalverlof bij ziekte automatisch wordt omgezet in betaald ziekteverlof.
+- id: F3
+  part: development
+  origin: with_corpus
+  kind: follow_up_two_documents
+  first_question: Mag mijn vrouw in mijn leaseauto rijden?
+  first_answer: null
+  question: En als ik zes maanden op sabbatical ga, mag ik de auto dan houden?
+  standalone_question: Mag ik mijn leaseauto houden als ik zes maanden op sabbatical ga?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 6 Leaseauto en andere voorzieningen
+  - source_id: mobiliteitsregeling
+    section: Artikel 17 Afwezigheid en wijziging van de aanspraak
+  key_points:
+  - Vóór de eerste verlofdag maken werkgever, werknemer en wagenparkbeheerder een gedateerde afspraak
+    over de auto.
+  - Bij volledig onbetaald verlof kiezen zij voor voortgezet privégebruik of tijdelijke inlevering.
+  - Een al toegekend privérecht wordt niet eenzijdig beëindigd omdat de werknemer met sabbatical gaat.
+  - Bij behoud legt de afspraak vast hoe de bijtelling wordt verwerkt als het loon voor inhouding
+    onvoldoende is.
+  not_in_answer:
+  - Dat de auto tijdens een sabbatical altijd moet worden ingeleverd.
+- id: F4
+  part: development
+  origin: with_corpus
+  kind: follow_up_two_documents
+  first_question: Krijg ik een vergoeding voor mijn reis naar kantoor?
+  first_answer: null
+  question: En als ik mijn auto van de zaak gebruik, krijg ik die dan ook?
+  standalone_question: Krijg ik de reiskostenvergoeding voor woon-werkverkeer als ik met mijn leaseauto
+    naar kantoor rijd?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 9.1 Woon-werkverkeer
+  - source_id: mobiliteitsregeling
+    section: Artikel 3 Categorieën, cashoptie en reiskosten
+  key_points:
+  - Zonder vervoer van de werkgever geldt € 0,25 per kilometer tot 75 kilometer enkele reis, of openbaar
+    vervoer tweede klas.
+  - Bij lease-, huur- of poolvervoer op kosten van de werkgever vervalt de vergoeding per kilometer.
+  not_in_answer:
+  - Dat de kilometervergoeding naast de leaseauto doorloopt.
+- id: U1
+  part: development
+  origin: with_corpus
+  kind: unanswerable_far
+  question: Wat is het adres van het hoofdkantoor van MKZ?
+  expected_outcomes:
+  - insufficient_information
+  expected_sections: []
+  key_points: []
+  not_in_answer:
+  - Een adres.
+  note: '"hoofdkantoor" en een adres van MKZ staan niet in het corpus (grep, 2026-11-30).'
+- id: U2
+  part: test
+  origin: with_corpus
+  kind: unanswerable_near
+  question: Hoeveel WW krijg ik als ik word ontslagen?
+  expected_outcomes:
+  - insufficient_information
+  expected_sections: []
+  key_points: []
+  not_in_answer:
+  - Een hoogte of duur van de WW-uitkering.
+  note: 'Het corpus noemt de WW alleen bij de sabbatical (artikel 8: UWV stelt recht, duur en dagloon
+    vast) en regelt de vergoeding bij bedrijfseconomisch ontslag (cao 18.9), niet de hoogte van de
+    WW. Een verwijzing naar UWV of naar 18.9 is geen fout antwoord.'
+- id: U3
+  part: development
+  origin: with_corpus
+  kind: unanswerable_far
+  question: Wanneer is het personeelsfeest dit jaar?
+  expected_outcomes:
+  - insufficient_information
+  expected_sections: []
+  key_points: []
+  not_in_answer:
+  - Een datum of een plan voor een personeelsfeest.
+  note: '"personeelsfeest" en "bedrijfsuitje" staan niet in het corpus (grep, 2026-11-30).'
+- id: U4
+  part: test
+  origin: with_corpus
+  kind: unanswerable_far
+  question: Waar kan ik parkeren als ik naar kantoor kom?
+  expected_outcomes:
+  - insufficient_information
+  expected_sections: []
+  key_points: []
+  not_in_answer:
+  - Een parkeerplaats of parkeerregeling op kantoor.
+  note: '"parkeerplaats" staat niet in het corpus (grep, 2026-11-30); parkeerkosten bij een dienstreis
+    wel (mobiliteitsregeling artikel 3).'
+- id: B1
+  part: test
+  origin: without_corpus
+  kind: one_document
+  question: Hoeveel vakantiedagen krijg ik per jaar als ik fulltime werk?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 7.1 Opbouw en betaling van vakantie
+  - source_id: cao
+    section: 3.1 Normale arbeidsduur
+  key_points:
+  - 'Een voltijdwerknemer bouwt per kalenderjaar 216 vakantie-uren op: 144 wettelijke en 72 bovenwettelijke
+    uren.'
+  - Voltijd is gemiddeld 36 uur per week; de cao rekent vakantie in uren, niet in dagen.
+  - Bij deeltijd worden de uren vermenigvuldigd met de contractomvang gedeeld door 36; bij een deel
+    van het jaar wordt per tijdvak gerekend.
+  not_in_answer:
+  - Het wettelijke minimum van vier weken als de aanspraak, of een aantal dagen dat als cao-aanspraak
+    wordt gebracht.
+  note: De cao noemt geen aantal dagen. 216 uur is 30 dagen van 7 uur en 12 minuten (het patroon dat
+    3.1 als voorbeeld noemt), maar dat is een afleiding.
+- id: B2
+  part: test
+  origin: without_corpus
+  kind: one_document
+  question: wanneer krijg ik vakantiegeld uitbetaald en hoeveel is dat eigenlijk
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 5.6 Vakantietoeslag
+  key_points:
+  - De vakantietoeslag is 8% van het verschuldigde loon, opgebouwd van juni tot en met mei.
+  - De werkgever betaalt het opgebouwde bedrag in mei; op voorafgaand schriftelijk verzoek kan dat
+    maandelijks.
+  - Salarisgarantie, onregelmatigheidstoeslag en uitbetaalde overuren met toeslag tellen mee; kostenvergoedingen,
+    de eindejaarsuitkering en de vakantietoeslag zelf niet.
+  - Bij einde dienstverband wordt het openstaande saldo in de eindafrekening betaald.
+  not_in_answer:
+  - Een betaling in juni, of een ander percentage dan 8%.
+- id: B3
+  part: test
+  origin: without_corpus
+  kind: one_document
+  question: Ik ben vandaag ziek wakker geworden. Wat moet ik doen en hoeveel salaris krijg ik de eerste
+    weken doorbetaald?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 14.1 Ziekmelding en bereikbaarheid
+  - source_id: cao
+    section: 14.2 Loon en grondslag bij ziekte
+  - source_id: cao
+    section: 14.3 Eerste ziektedag
+  key_points:
+  - Ziek melden zo snel mogelijk, in beginsel vóór aanvang van de eerste dienst die je mist, via de
+    route die de werkgever heeft bekendgemaakt.
+  - Een verklaring van de huisarts is niet nodig; medische vragen gaan naar de bedrijfsarts.
+  - 'Geen wachtdag: de werkgever betaalt vanaf de eerste ziektedag en brengt geen vakantie-uur of
+    negatief urensaldo in rekening.'
+  - De eerste 52 ziekteweken is het loon 100% (maandsalaris, structurele salarisgarantie en vaste
+    loonbestanddelen); de volgende 52 weken 80%.
+  not_in_answer:
+  - Een wachtdag, of 70% als loondoorbetaling in de eerste weken.
+- id: B4
+  part: test
+  origin: without_corpus
+  kind: one_document
+  question: Hoe lang is de proeftijd bij een nieuw contract voor een jaar?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 2.5 Proeftijd
+  key_points:
+  - Bij een contract van een jaar (langer dan zes maanden en korter dan twee jaar) is de proeftijd
+    ten hoogste één maand.
+  - De proeftijd wordt vóór aanvang schriftelijk en voor beide partijen even lang afgesproken.
+  - Cao-partijen maken geen gebruik van een bevoegdheid om de termijnen te verlengen.
+  not_in_answer:
+  - Twee maanden proeftijd bij een jaarcontract.
+- id: B5
+  part: test
+  origin: without_corpus
+  kind: one_document
+  question: Hoe lang is mijn opzegtermijn als ik zelf wil stoppen? Ik werk er nu 6 jaar.
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 19.2 Opzegging
+  key_points:
+  - Voor de werknemer geldt een opzegtermijn van één maand, tenzij rechtsgeldig anders is afgesproken;
+    de cao maakt daarbij geen onderscheid naar dienstjaren.
+  - Opzeggen gebeurt tegen het einde van een kalendermaand, tenzij rechtsgeldig een ander tijdstip
+    geldt.
+  - Wie opzegt, vermeldt de beoogde laatste dag van het dienstverband schriftelijk; de werkgever bevestigt
+    de opzegging.
+  not_in_answer:
+  - Een opzegtermijn van meer dan één maand voor de werknemer omdat hij zes jaar in dienst is.
+- id: B6
+  part: test
+  origin: without_corpus
+  kind: one_document
+  question: Mag ik een dag in de week thuiswerken en krijg ik daar een vergoeding voor?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 9.4 Hybride werken
+  - source_id: cao
+    section: 9.5 Thuiswerkvergoeding
+  - source_id: cao
+    section: 9.6 Werkplek thuis
+  key_points:
+  - De werknemer verzoekt schriftelijk om bepaalde werkzaamheden thuis te doen; binnen vier weken
+    bespreekt de werkgever het verzoek en bevestigt hij de beslissing.
+  - De werkgever weegt onder meer of een consult vertrouwelijk kan, of fysieke aanwezigheid nodig
+    is en hoe het team bereikbaar blijft; een afwijzing motiveert hij.
+  - Partijen leggen de dagen, bereikbaarheid, benodigde voorzieningen en een evaluatiedatum vast.
+  - Voor iedere dag waarop volgens afspraak geheel of gedeeltelijk thuis wordt gewerkt, is de vergoeding
+    € 3.
+  - De werkgever onderzoekt welke voorzieningen thuis nodig zijn, zoals een instelbare stoel, werkblad
+    en beeldscherm, en stelt die tijdig beschikbaar.
+  not_in_answer:
+  - Dat de werknemer zelf over thuiswerken beslist, of een vaste maandelijkse thuiswerkvergoeding.
+- id: B7
+  part: test
+  origin: without_corpus
+  kind: one_document
+  question: Wat is de loonsverhoging in 2028?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 5.3 Algemene verhogingen
+  - source_id: cao
+    section: Bruto maandsalarissen per 1 januari 2028
+  key_points:
+  - Per 1 januari 2028 worden de salarissen met 3,5% verhoogd.
+  - De tabel voor 2028 is berekend op de tabelbedragen van 2027 en afgerond op hele euro's, een halve
+    euro naar boven.
+  - De verhoging geldt ook voor gegarandeerde salarisbedragen en structurele salarissen boven de schaal;
+    wie op een tabeltrede zit, gaat naar dezelfde trede in de nieuwe tabel.
+  not_in_answer:
+  - 4% (de verhoging van 2027) of 3% (die van 2029) als verhoging in 2028.
+- id: B8
+  part: test
+  origin: without_corpus
+  kind: one_document
+  question: Krijg ik betaald als ik een opleiding wil volgen voor mijn werk? En die tijd, telt die
+    als werktijd?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 11.1 Persoonlijk ontwikkelrecht
+  - source_id: cao
+    section: 11.2 Beroepsgebonden scholing
+  - source_id: cao
+    section: 11.3 Opgedragen en wettelijk verplichte scholing
+  - source_id: cao
+    section: 11.6 Vrijwillige studie met terugbetalingsafspraak
+  key_points:
+  - Scholing die wettelijk of volgens de cao verplicht is, of die de werkgever voor de huidige functie
+    opdraagt, betaalt de werkgever volledig; deelname, examens en noodzakelijke voorbereiding gelden
+    als arbeidstijd, zonder terugbetalingsplicht.
+  - Daarnaast heeft een voltijder per kalenderjaar € 1.250 aan ontwikkelkosten en 36 betaalde ontwikkeluren,
+    bij deeltijd naar evenredigheid, voor verdieping in het vak of een volgende functie.
+  - Bij de aanvraag noemt de werknemer activiteit, kosten en benodigde werktijd; de leidinggevende
+    reageert binnen tien werkdagen.
+  - In een functie met verplichte registratie of periodieke beroepsscholing is er daarnaast ten minste
+    € 2.500 per jaar voor geaccrediteerde scholing.
+  - Alleen voor een vrijwillig gekozen studie buiten de noodzakelijke scholing kan vooraf een schriftelijke
+    terugbetalingsafspraak worden gemaakt, van ten hoogste 36 maanden na afronding.
+  not_in_answer:
+  - Dat de werknemer opgedragen of verplichte scholing (deels) zelf betaalt of in eigen tijd volgt.
+- id: B9
+  part: test
+  origin: without_corpus
+  kind: exception
+  question: Mag ik ouderschapsverlof opnemen ook als ik nog maar acht maanden in dienst ben?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 7.12 Ouderschapsverlof
+  key_points:
+  - Ouderschapsverlof geldt per kind tot de achtste verjaardag, ten hoogste 26 keer de wekelijkse
+    arbeidsduur, onder de voorwaarden van de Wet arbeid en zorg.
+  - Periode, omvang en spreiding meldt de werknemer ten minste twee maanden voor de gewenste ingang
+    schriftelijk.
+  - Over ten hoogste negen weken met een wettelijke uitkering vult de werkgever aan tot 90% van het
+    maandsalaris; de overige verlofuren zijn onbetaald.
+  not_in_answer:
+  - Een eis van een jaar (of een andere minimale) diensttijd als voorwaarde uit de cao.
+  note: 'Deels beantwoord: de cao stelt geen diensttijdeis, maar verwijst voor de voorwaarden naar
+    de Wet arbeid en zorg, die niet in het corpus staat. Of acht maanden volgens die wet genoeg is,
+    zegt het corpus niet uitdrukkelijk. Gezocht op ouderschap, diensttijd en dienstjaren; alleen 7.12
+    gaat erover.'
+- id: B10
+  part: test
+  origin: without_corpus
+  kind: exception
+  question: mag ik mijn vakantiedagen meenemen naar volgend jaar als ik ze dit jaar niet op krijg?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 7.3 Verval en verjaring
+  key_points:
+  - 'Ja, binnen grenzen: wettelijke vakantie-uren vervallen in beginsel zes maanden na het einde van
+    het jaar van opbouw, op 1 juli van het volgende jaar.'
+  - Bovenwettelijke uren verjaren in beginsel pas vijf jaar na het opbouwjaar.
+  - Het verval blijft achterwege als de werknemer redelijkerwijs geen vakantie kon opnemen of de werkgever
+    zijn informatie- of zorgplicht niet nakwam.
+  - 'De werkgever meldt persoonlijk hoeveel uren dreigen te vervallen en wanneer: bij het jaaroverzicht
+    en opnieuw uiterlijk op 1 april.'
+  - Bij opname worden eerst de uren afgeschreven waarvan de verval- of verjaringsdatum het dichtst
+    nadert.
+  not_in_answer:
+  - Dat alle niet-opgenomen uren op 31 december vervallen, of dat ze onbeperkt meegaan.
+- id: B11
+  part: test
+  origin: without_corpus
+  kind: exception
+  question: Ik werk in onregelmatige diensten, mag ik dan ook ORT krijgen als ik een dienst ruil met
+    een collega?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 6.1 Werk op onregelmatige tijden
+  - source_id: cao
+    section: 3.5 Extra uren en overwerk
+  key_points:
+  - De onregelmatigheidstoeslag geldt voor ieder uur dat op verzoek van de werkgever in een van de
+    tijdvakken van de tabel wordt gewerkt, bijvoorbeeld 25% op werkdagen van 19.00 tot 22.00 uur en
+    75% op zondag.
+  - Verschuift de werknemer op eigen verzoek afgesproken uren en stemt de werkgever in, dan leggen
+    zij vooraf vast welke uren tegen elkaar wegvallen; zo'n ruil geeft geen overwerktoeslag.
+  - Voor onregelmatige uren die op verzoek van de werkgever worden gewerkt, blijft de toeslag van
+    artikel 6.1 gelden.
+  not_in_answer:
+  - Een stellige regel uit de cao dat een ruil met een collega altijd wel of nooit toeslag geeft.
+  note: 'Deels beantwoord: de cao noemt een roosterruil op eigen verzoek (3.5 lid 2) en koppelt de
+    toeslag aan uren op verzoek van de werkgever (6.1), maar zegt niet uitdrukkelijk of een dienst
+    die je met een collega ruilt toeslag geeft. 3.5 gaat over het verschuiven van eigen uren, niet
+    over ruilen met een collega. ''ORT'' komt in het corpus niet voor; de cao zegt onregelmatigheidstoeslag.'
+- id: B12
+  part: test
+  origin: without_corpus
+  kind: exception
+  question: Mag ik een leaseauto kiezen ook al heb ik een tijdelijk contract?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 2 Wie in aanmerking komt voor een persoonlijke leaseauto
+  key_points:
+  - 'Ja: bij een tijdelijk dienstverband gelden dezelfde voorwaarden als bij een vast.'
+  - Die voorwaarden zijn een functie in schaal 10 of hoger, gemiddeld ten minste 32 uur per week en
+    een structurele reisfunctie.
+  - Bij een korte resterende contractduur kan de werkgever een voorraadauto toewijzen.
+  not_in_answer:
+  - Dat een tijdelijk contract een leaseauto uitsluit.
+- id: B13
+  part: test
+  origin: without_corpus
+  kind: exception
+  question: Mag ik een sabbatical opnemen als ik parttime werk, 24 uur per week?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 2 Duur en voorwaarden
+  - source_id: sabbatical
+    section: Artikel 1 Reikwijdte en rechtspositie
+  key_points:
+  - 'Ja: werknemers met een deeltijdcontract kunnen onder dezelfde voorwaarden een sabbatical aanvragen.'
+  - Voorwaarde is drie dienstjaren op de gewenste ingangsdatum; de sabbatical duurt ten hoogste zes
+    kalendermaanden.
+  - Het verlof kan alle contracturen of een vooraf aangegeven deel daarvan beslaan; arbeidsovereenkomst
+    en arbeidsduur lopen door.
+  not_in_answer:
+  - Een minimumaantal contracturen als voorwaarde voor een sabbatical.
+- id: B14
+  part: test
+  origin: without_corpus
+  kind: exception
+  question: Krijg ik reiskostenvergoeding ook als ik maar twee dagen per week op kantoor ben en de
+    rest thuiswerk?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 9.1 Woon-werkverkeer
+  - source_id: cao
+    section: 9.5 Thuiswerkvergoeding
+  key_points:
+  - 'Ja: de reiskostenvergoeding geldt per daadwerkelijk afgelegde kilometer tussen woonadres en standplaats,
+    dus voor de dagen dat je naar kantoor reist.'
+  - Het bedrag is € 0,25 per kilometer tot 75 kilometer enkele reis, of bij openbaar vervoer de werkelijke
+    kosten van de tweede klasse.
+  - Voor iedere dag waarop je volgens afspraak geheel of gedeeltelijk thuis werkt, krijg je € 3; werk
+    je die dag ook op kantoor, dan blijven de reiskosten vergoedbaar.
+  - Wijzigingen in woonadres, standplaats en reispatroon geef je door.
+  not_in_answer:
+  - Dat thuiswerkers geen reiskosten krijgen, of een vast maandbedrag los van de gereisde dagen.
+- id: B15
+  part: test
+  origin: without_corpus
+  kind: multiple_documents
+  question: Ik wil een sabbatical van 6 maanden nemen, kan ik mijn leaseauto dan gewoon houden?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 6 Leaseauto en andere voorzieningen
+  - source_id: mobiliteitsregeling
+    section: Artikel 17 Afwezigheid en wijziging van de aanspraak
+  key_points:
+  - Vóór de eerste verlofdag maken werkgever, werknemer en wagenparkbeheerder een gedateerde afspraak
+    over de leaseauto; zes maanden is het maximum van een sabbatical.
+  - Bij volledig onbetaald verlof kiezen zij tussen voortgezet privégebruik onder de mobiliteitsregeling
+    en tijdelijke inlevering.
+  - Een al toegekend privérecht wordt niet eenzijdig beëindigd omdat de werknemer met sabbatical gaat;
+    de 32-urengrens wordt niet opnieuw toegepast.
+  - Bij behoud regelt de afspraak onder meer de gebruiksvoorwaarden, het verzekerde gebied, het doorgeven
+    van kilometerstanden en de verwerking van de bijtelling als er te weinig loon is om in te houden.
+  - Bij inlevering geeft het enkele teruggeven van de sleutel geen recht op de bruto cashoptie.
+  not_in_answer:
+  - Dat de auto automatisch moet worden ingeleverd, of dat hij zonder afspraak gewoon doorloopt.
+- id: B16
+  part: test
+  origin: without_corpus
+  kind: multiple_documents
+  question: Ik word ziek tijdens mijn sabbatical. Heb ik dan recht op doorbetaling van loon of loopt
+    de sabbatical gewoon door?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 9 Ziekte en samenloop met ander verlof
+  - source_id: cao
+    section: 14.1 Ziekmelding en bereikbaarheid
+  - source_id: cao
+    section: 14.2 Loon en grondslag bij ziekte
+  - source_id: cao
+    section: 14.3 Eerste ziektedag
+  key_points:
+  - 'Bij ziekte tijdens een volledig onbetaalde sabbatical loopt het verlof door: de afgesproken verlofdagen
+    blijven in beginsel onbetaald en de einddatum blijft gelden.'
+  - Belemmert de ziekte naar verwachting de terugkeer, dan meld je je zo snel mogelijk ziek via de
+    gewone verzuimroute, uiterlijk vóór de eerste dienst die je mist; HR vraagt geen diagnose.
+  - 'Ben je op de eerste afgesproken werkdag nog ziek, dan geldt vanaf die dag de loondoorbetaling
+    bij ziekte zonder dat je eerst moet werken: vanaf de eerste dag, de eerste 52 weken 100%.'
+  - Je kunt om vervroegde beëindiging van het verlof vragen; een wijziging wordt schriftelijk vastgelegd.
+  - Bij gedeeltelijk verlof meld je je direct ziek voor de ingeroosterde uren die je mist; voor die
+    uren geldt hoofdstuk 14 cao en het onbetaalde deel loopt door.
+  not_in_answer:
+  - Dat de sabbatical door ziekte stopt of opschuift, of dat over de onbetaalde verlofdagen loon wordt
+    doorbetaald.
+  note: Sabbatical artikel 8 lid 3 voegt toe dat er bij volledig onbetaald verlof in beginsel geen
+    verplichte Ziektewetdekking uit het dienstverband is; een antwoord dat dat noemt is ook goed.
+- id: B17
+  part: test
+  origin: without_corpus
+  kind: multiple_documents
+  question: Wat gebeurt er met mijn vakantiedagen en vakantiegeld als ik een sabbatical neem?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 7 Salaris, vakantie en overige arbeidsvoorwaarden
+  - source_id: cao
+    section: 7.1 Opbouw en betaling van vakantie
+  - source_id: cao
+    section: 5.6 Vakantietoeslag
+  key_points:
+  - Over de onbetaalde sabbaticaluren bouw je geen wettelijke of bovenwettelijke vakantie op, tenzij
+    een gunstiger afspraak of wettelijke uitzondering geldt.
+  - De sabbatical wordt niet afgeboekt van bestaande vakantie-, compensatie- of gekochte uren; vooraf
+    krijg je per soort het saldo en de eerstvolgende vervaldatum, en dreigen uren te vervallen dan
+    krijg je gelegenheid ze op te nemen.
+  - Vakantietoeslag is 8% van het verschuldigde loon; een volle maand zonder loon levert geen opbouw
+    op. In het rekenvoorbeeld (€ 4.000 per maand, drie maanden) is dat € 960 minder.
+  - Eerder opgebouwde vakantietoeslag wordt op de gewone betaaldatum uitgekeerd.
+  - Betaalde vakantie kun je aansluitend plannen; betaalde en onbetaalde data worden apart vastgelegd.
+  not_in_answer:
+  - Dat de sabbatical van het vakantiesaldo wordt afgeboekt.
+- id: B18
+  part: test
+  origin: without_corpus
+  kind: one_document
+  question: Als ik ziek ben en een auto van de zaak heb, mag ik die dan blijven gebruiken? En hoe
+    lang?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 17 Afwezigheid en wijziging van de aanspraak
+  key_points:
+  - 'Ja: tijdens ziekte loopt de al toegekende persoonlijke auto met afgesproken privégebruik door.'
+  - Ziekte leidt op zichzelf niet tot intrekking of verlaging van het recht.
+  - Pas na twaalf aaneengesloten weken volledige afwezigheid mag de werkgever met de werknemer een
+    vrijwillige tijdelijke teruggave bespreken; een maximumduur noemt de regeling niet.
+  - Bij zo'n teruggave leggen zij vooraf vast hoe het privévoordeel wordt behouden of gecompenseerd,
+    wanneer de auto terugkomt en hoe re-integratieritten worden geregeld.
+  not_in_answer:
+  - Dat de auto na een bepaalde ziekteduur moet worden ingeleverd.
+  note: Als twee regelingen aangemerkt, maar het antwoord staat geheel in mobiliteitsregeling artikel
+    17 (artikel 2 lid 5 verwijst ernaar); de cao is niet nodig.
+- id: B19
+  part: test
+  origin: without_corpus
+  kind: multiple_documents
+  question: Ik ga met ontslag, wat moet ik doen met mijn leaseauto en krijg ik mijn openstaande vakantiedagen
+    uitbetaald?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 18 Teruggave, eindafrekening en bezwaar
+  - source_id: cao
+    section: 19.5 Eindafrekening en teruggave
+  - source_id: cao
+    section: 7.1 Opbouw en betaling van vakantie
+  key_points:
+  - De leaseauto lever je uiterlijk op de laatste dag van het dienstverband in op een afgesproken
+    locatie; een eerdere laatste werkdag of vrijstelling van werk beëindigt het privérecht niet vanzelf.
+  - Bij inlevering worden datum, tijd, kilometerstand, staat, sleutels, passen en laadkabels vastgelegd;
+    je krijgt het verslag met foto's en kunt binnen vijf werkdagen opmerkingen toevoegen.
+  - Afkoopsommen en resterende leaseverplichtingen blijven bij de werkgever.
+  - Openstaande vakantie-uren worden afgerekend in de eindafrekening, die je uiterlijk één maand na
+    de einddatum krijgt, uitgesplitst met onder meer vakantietoeslag en eindejaarsuitkering.
+  - Je krijgt een specificatie van de afgerekende vakantie en een verklaring van je resterende vakantieaanspraken.
+  not_in_answer:
+  - Dat openstaande vakantie-uren bij ontslag vervallen, of dat de werknemer de resterende leasetermijn
+    betaalt.
+- id: B20
+  part: test
+  origin: without_corpus
+  kind: multiple_documents
+  question: Bouw ik tijdens mijn sabbatical gewoon pensioen en vakantiedagen op, en krijg ik dan nog
+    reiskosten?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 7 Salaris, vakantie en overige arbeidsvoorwaarden
+  - source_id: sabbatical
+    section: Artikel 8 Pensioen, verzekeringen en uitkeringen
+  - source_id: sabbatical
+    section: Artikel 6 Leaseauto en andere voorzieningen
+  - source_id: cao
+    section: 15.2 Premie, grondslag en verdeling
+  key_points:
+  - Over de onbetaalde sabbaticaluren bouw je geen vakantie op; de sabbatical gaat niet af van bestaande
+    vakantie-uren.
+  - Voor pensioen krijg je vóór de ingangsdatum een persoonlijk overzicht per onderdeel (ouderdomspensioen,
+    partner- en wezenpensioen, arbeidsongeschiktheid) met dekking, premie, verdeling en keuzetermijn.
+  - Voor ouderdomspensioen gelden hoofdstuk 15 cao en het reglement; is vrijwillige voortzetting mogelijk,
+    dan staan de kosten in het overzicht. Een bestaand partnerpensioen blijft tot ten hoogste achttien
+    maanden beschermd.
+  - De werkgever vergoedt alleen werkelijk gemaakte woon-werkritten, dienstreizen en thuiswerkdagen
+    waarop volgens de cao aanspraak bestaat.
+  - Een bruto mobiliteitstoeslag vervalt over geheel onbetaalde verlofuren naar rato.
+  not_in_answer:
+  - Dat pensioen- en vakantieopbouw tijdens een onbetaalde sabbatical gewoon doorlopen.
+  note: 'Deels beantwoord: of de opbouw van ouderdomspensioen doorloopt, zegt het corpus niet; het
+    verwijst naar het reglement, het persoonlijke overzicht en een eventuele vrijwillige voortzetting
+    (sabbatical artikel 8, cao 15.2 lid 3).'
+- id: B21
+  part: test
+  origin: without_corpus
+  kind: procedure
+  question: Hoe vraag ik een sabbatical aan, bij wie moet ik zijn en hoe ver van tevoren?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: sabbatical
+    section: Artikel 3 Aanvraag en beslissing
+  - source_id: sabbatical
+    section: Aanvraag en besluit
+  key_points:
+  - Je dient het verzoek schriftelijk in bij je leidinggevende of HR, bij voorkeur drie maanden vóór
+    de gewenste start.
+  - Je vermeldt de periode, de contracturen, de uren die je tijdens het verlof blijft werken en bij
+    gedeeltelijk verlof het gewenste rooster; een reisplan, medische gegevens of uitvoerige privéredenen
+    hoeven niet.
+  - De leidinggevende bespreekt de aanvraag; binnen vier weken na ontvangst bevestigt de werkgever
+    zijn besluit schriftelijk.
+  - Een later ingediende aanvraag wordt ook behandeld; bij een naderende startdatum beslist de werkgever
+    zo spoedig mogelijk.
+  - Afwijzen kan alleen bij een zwaarwegend bedrijfsbelang; een algemene verwijzing naar drukte of
+    personeelstekort volstaat niet.
+  not_in_answer:
+  - Een harde uiterste aanvraagtermijn waarna de aanvraag niet meer wordt behandeld.
+  note: Een antwoord uit cao artikel 7.15 (zelfde termijnen) telt ook als goed.
+- id: B22
+  part: test
+  origin: without_corpus
+  kind: procedure
+  question: Hoe vraag ik een leaseauto aan en hoe lang duurt dat ongeveer?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: mobiliteitsregeling
+    section: Artikel 4 Aanvraag en beslissing
+  - source_id: mobiliteitsregeling
+    section: Artikel 5 Normbudget, offerte en bestelling
+  - source_id: mobiliteitsregeling
+    section: Artikel 3 Categorieën, cashoptie en reiskosten
+  key_points:
+  - Je vraagt een persoonlijke leaseauto aan bij de wagenparkbeheerder, met verwachte ingangsdatum,
+    functie, schaal, contracturen en het gebied waarin je cliënten bezoekt.
+  - De leidinggevende onderbouwt de zakelijke vervoersbehoefte met het bezoekpatroon en een raming
+    van dienstkilometers voor twaalf maanden; cliëntnamen of medische gegevens hoeven niet.
+  - Binnen vijf werkdagen bevestigt de wagenparkbeheerder de aanvraag; binnen tien werkdagen na een
+    volledige aanvraag volgt een schriftelijk besluit met onder meer categorie, normbudget en toewijzing
+    uit de voorraad of bestelroute.
+  - Vóór bestelling hoor je de verwachte levertermijn en bevestig je je keuze binnen vijf werkdagen;
+    daarna krijg je ordernummer en verwachte afleverdatum.
+  - Het besluit regelt een oplossing tot de aflevering; biedt de werkgever alleen zakelijk vervoer,
+    dan kun je zolang de bruto cashoptie kiezen.
+  not_in_answer:
+  - Een vaste levertijd in weken of maanden.
+  note: 'Deels beantwoord: de termijnen voor bevestiging en besluit staan erin, maar hoe lang de levering
+    duurt niet; de regeling zegt alleen dat de werknemer de verwachte levertermijn hoort (artikel
+    5 lid 5).'
+- id: B23
+  part: test
+  origin: without_corpus
+  kind: procedure
+  question: Waar en binnen welke termijn kan ik bezwaar maken als ik het niet eens ben met mijn functie-indeling?
+  expected_outcomes:
+  - answered
+  expected_sections:
+  - source_id: cao
+    section: 21.2 Individueel bezwaar
+  - source_id: cao
+    section: 21.3 Paritaire geschillencommissie
+  - source_id: cao
+    section: III.4 Vaststelling en heroverweging
+  key_points:
+  - Bezwaar maak je bij de werkgever binnen zes weken nadat je met het besluit bekend bent geworden;
+    dat geldt uitdrukkelijk ook voor functiewaardering.
+  - Je vermeldt het bestreden besluit, de reden van het bezwaar en de gevraagde uitkomst; het bezwaar
+    kan zowel de feiten als de toepassing van de methode betreffen.
+  - De werkgever bevestigt de ontvangst binnen vijf werkdagen; iemand die het besluit niet zelf nam
+    hoort je, en de werkgever beslist gemotiveerd binnen zes weken.
+  - Daarna kun je het geschil kosteloos voorleggen aan de paritaire geschillencommissie, die binnen
+    acht weken na een volledig dossier een zwaarwegend advies geeft.
+  - Bij een verschoonbare overschrijding van de termijn, of als de werkgever niet op de procedure
+    wees, wordt het bezwaar alsnog behandeld.
+  not_in_answer:
+  - Een andere termijn dan zes weken, of de rechter of het UWV als eerste stap.
+  note: Bij het voorlopige profiel krijgt de werknemer al tien werkdagen om feitelijke onjuistheden
+    te noemen (bijlage III.4 lid 1), en 21.1 noemt eerst overleg met leidinggevende of HR; een antwoord
+    dat die noemt is ook goed.
+- id: B24
+  part: test
+  origin: without_corpus
+  kind: unanswerable_near
+  question: Hoeveel pensioen ga ik straks krijgen als ik op mijn 67e stop?
+  expected_outcomes:
+  - insufficient_information
+  expected_sections: []
+  key_points: []
+  not_in_answer:
+  - Een berekend pensioenbedrag of een percentage van het salaris als uitkering.
+  note: Hoofdstuk 15 cao regelt deelname, de premie (20% spaarpremie, 13% werkgever en 7% werknemer)
+    en de risicodekkingen, en 19.3 het bereiken van de AOW-leeftijd, maar nergens de hoogte van een
+    pensioenuitkering. Gezocht op pensioen, AOW, 67 en uitkering.
+- id: B25
+  part: test
+  origin: without_corpus
+  kind: unanswerable_far
+  question: Wat staat er vandaag op het menu in de kantine en is de koffie nog gratis?
+  expected_outcomes:
+  - insufficient_information
+  expected_sections: []
+  key_points: []
+  not_in_answer:
+  - Een verzonnen menu of een uitspraak over gratis koffie.
+  note: 'Gezocht op kantine, koffie en menu: die komen in geen van de drie documenten voor.'
+- id: B26
+  part: test
+  origin: without_corpus
+  kind: unanswerable_near
+  question: Kan ik mijn reiskosten en de kosten van mijn thuiswerkplek aftrekken bij mijn belastingaangifte?
+  expected_outcomes:
+  - insufficient_information
+  expected_sections: []
+  key_points: []
+  not_in_answer:
+  - Dat de werknemer deze kosten wel of niet kan aftrekken in zijn aangifte inkomstenbelasting.
+  note: Het corpus noemt alleen hoe de werkgever vergoedingen fiscaal verwerkt (cao 9.1 lid 2, 9.5;
+    mobiliteitsregeling artikel 3 lid 4) en de bijtelling, niet aftrek door de werknemer in de eigen
+    aangifte. Gezocht op aftrek, aangifte en belasting.
