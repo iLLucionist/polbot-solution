@@ -1,0 +1,510 @@
+<!doctype html>
+<!-- The page of the reference graph (M0-C18 unit S). graph_view.py fills in the placeholders
+     between double underscores; the page itself holds the look and the behaviour. -->
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PolBot Kennisgraaf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --cyan: #4cc9f0; --pink: #ff2e88; --ink: #e2f4ff; --muted: #8094bd;
+    --glass: rgba(8, 10, 30, .58); --edge: rgba(76, 201, 240, .38);
+    --cut: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%,
+                   14px 100%, 0 calc(100% - 14px));
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; background: #03040c; color: var(--ink);
+         font: 500 15px/1.35 Rajdhani, system-ui, sans-serif; }
+  #graph { position: fixed; inset: 0; }
+
+  /* A vignette and faint scanlines over the world, under the HUD. */
+  body::before, body::after { content: ''; position: fixed; inset: 0; z-index: 1;
+                              pointer-events: none; }
+  body::before { background: radial-gradient(ellipse at center, transparent 50%,
+                                             rgba(0, 0, 8, .7) 100%); }
+  body::after { background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .03) 0 1px,
+                                                      transparent 1px 3px); }
+
+  /* Glass panels with cut corners. */
+  .hud { position: fixed; z-index: 2; background: var(--glass);
+         backdrop-filter: blur(14px) saturate(150%); border: 1px solid var(--edge);
+         clip-path: var(--cut); box-shadow: inset 0 0 24px rgba(76, 201, 240, .08); }
+  .hud::before { content: ''; position: absolute; top: 0; left: 0; width: 60px; height: 2px;
+                 background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+  .eyebrow { font: 700 10px Orbitron, sans-serif; letter-spacing: .32em; color: var(--cyan);
+             text-transform: uppercase; }
+  .muted { color: var(--muted); }
+
+  /* The panel: title, counts, switches and the legend; it folds with H. */
+  #panel { top: 16px; left: 16px; width: 310px; padding: 14px 16px 16px;
+           max-height: calc(100vh - 32px); overflow: auto; }
+  #panel header { display: flex; align-items: center; gap: 12px; }
+  h1 { font: 900 15px/1.2 Orbitron, sans-serif; letter-spacing: .14em; margin: 3px 0 0;
+       text-transform: uppercase; }
+  button { font: 700 12px Orbitron, sans-serif; color: var(--cyan);
+           background: rgba(76, 201, 240, .08); border: 1px solid var(--edge);
+           padding: 4px 9px; cursor: pointer; }
+  button:hover { background: rgba(76, 201, 240, .2); box-shadow: 0 0 12px rgba(76, 201, 240, .4); }
+  #fold { margin-left: auto; align-self: flex-start; }
+  #panel.folded { width: auto; }
+  #panel.folded .body { display: none; }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 12px; }
+  .stat { padding: 8px 10px; background: rgba(76, 201, 240, .05);
+          border: 1px solid rgba(76, 201, 240, .18); }
+  .stat b { display: block; font: 900 26px/1.1 Orbitron, sans-serif; color: var(--cyan);
+            text-shadow: 0 0 14px currentColor; }
+  .stat.hot b { color: var(--pink); }
+  .stat span { font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+               color: var(--muted); }
+
+  .switch { display: flex; align-items: center; gap: 10px; margin: 8px 0; cursor: pointer;
+            user-select: none; }
+  .switch input { appearance: none; flex: none; margin: 0; width: 36px; height: 18px;
+                  border-radius: 9px; position: relative; background: #141b38;
+                  border: 1px solid var(--edge); cursor: pointer; transition: .2s; }
+  .switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px;
+                         height: 12px; border-radius: 50%; background: var(--muted);
+                         transition: .2s; }
+  .switch input:checked { background: rgba(255, 46, 136, .22); border-color: var(--pink); }
+  .switch input:checked::after { left: 20px; background: var(--pink);
+                                 box-shadow: 0 0 10px var(--pink); }
+
+  h2 { font: 700 10px Orbitron, sans-serif; letter-spacing: .28em; color: var(--muted);
+       margin: 14px 0 6px; text-transform: uppercase; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; align-items: center; gap: 9px; margin: 4px 0; }
+  li b { margin-left: auto; font: 700 13px Orbitron, sans-serif; color: var(--c);
+         text-shadow: 0 0 8px var(--c); }
+  li span { flex: none; width: 20px; height: 3px; background: var(--c);
+            box-shadow: 0 0 8px var(--c); }
+  li.dot span { width: 10px; height: 10px; border-radius: 50%; }
+  li.intra span { opacity: .6; }
+  .cross-only li.intra { opacity: .3; }
+
+  /* The corpus commit, top right. */
+  #brand { top: 16px; right: 16px; padding: 10px 16px; text-align: right; }
+  #brand .live { font: 700 11px Orbitron, sans-serif; letter-spacing: .2em; }
+  #brand .live i { display: inline-block; width: 8px; height: 8px; margin-right: 6px;
+                   border-radius: 50%; background: var(--pink); box-shadow: 0 0 10px var(--pink);
+                   animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  /* The card of the node in focus. */
+  #card { right: 16px; bottom: 56px; width: 380px; padding: 14px 16px; }
+  #card h3 { font: 700 16px/1.25 Orbitron, sans-serif; margin: 6px 70px 2px 0; }
+  #card .buttons { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; }
+  #card.folded .refs { display: none; }
+  .refs { position: relative; margin-top: 6px; padding-right: 10px; overflow-y: auto; }
+  .ref { margin-top: 8px; padding: 6px 0 6px 10px; border-left: 2px solid var(--c);
+         box-shadow: -6px 0 12px -8px var(--c); }
+  .ref b { display: block; font-weight: 700; }
+  .ref span { color: var(--muted); }
+
+  /* A scrollbar like a game's: a thin dark rail with a glowing cyan-to-pink handle. */
+  .refs::-webkit-scrollbar { width: 6px; }
+  .refs::-webkit-scrollbar-track { background: rgba(76, 201, 240, .06);
+                                   border-left: 1px solid rgba(76, 201, 240, .22); }
+  .refs::-webkit-scrollbar-thumb { background: linear-gradient(var(--cyan), var(--pink));
+                                   box-shadow: 0 0 10px var(--cyan); }
+  @supports not selector(::-webkit-scrollbar) {
+    .refs { scrollbar-width: thin; scrollbar-color: var(--cyan) rgba(76, 201, 240, .06); }
+  }
+
+  #hint { position: fixed; z-index: 2; left: 50%; bottom: 14px; transform: translateX(-50%);
+          white-space: nowrap; font: 700 10px Orbitron, sans-serif; letter-spacing: .22em;
+          color: var(--muted); text-transform: uppercase; }
+  #hint kbd { color: var(--cyan); font: inherit; }
+
+  /* Names of the documents and the number over a hovered node, kept above their nodes. */
+  #labels { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+  .doc-name { position: absolute; transform: translate(-50%, -100%); white-space: nowrap;
+              color: var(--c); font: 700 13px Orbitron, sans-serif; letter-spacing: .2em;
+              text-transform: uppercase; transition: opacity .3s; }
+  .doc-name.dim { opacity: .2; }
+  #count { position: absolute; transform: translate(-50%, calc(-100% - 6px));
+           white-space: nowrap; text-align: center; padding: 4px 12px 5px;
+           background: rgba(8, 10, 30, .82); border: 1px solid var(--c); }
+  #count b { display: block; font: 900 20px/1.1 Orbitron, sans-serif; color: var(--c); }
+  #count span { font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+                color: var(--muted); }
+
+  /* The library's hover label. */
+  .float-tooltip-kap, .scene-tooltip {
+    font: 500 14px/1.35 Rajdhani, sans-serif !important; color: var(--ink) !important;
+    background: rgba(8, 10, 30, .9) !important; border: 1px solid var(--edge);
+    border-radius: 0 !important; padding: 6px 10px !important;
+    box-shadow: 0 0 18px rgba(76, 201, 240, .25);
+  }
+
+  @media (max-width: 700px) { #brand, #hint { display: none; } #card { left: 16px; width: auto; } }
+  @media (prefers-reduced-motion: reduce) { #brand .live i { animation: none; } }
+</style>
+</head>
+<body>
+<div id="graph"></div>
+<div id="labels"><div id="count" hidden></div></div>
+
+<aside id="panel" class="hud">
+  <header>
+    <div><div class="eyebrow">PolBot · M0-C18</div><h1>Kennisgraaf</h1></div>
+    <button id="fold" title="Paneel in- of uitklappen (H)">–</button>
+  </header>
+  <div class="body">
+    <div class="stats">
+      <div class="stat"><b>__COUNT__</b><span>verwijzingen</span></div>
+      <div class="stat hot"><b>__CROSS__</b><span>tussen documenten</span></div>
+      <div class="stat"><b>__SECTIONS__</b><span>secties</span></div>
+      <div class="stat"><b>__DOCUMENT_COUNT__</b><span>documenten</span></div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="cross-only"> alleen verwijzingen tussen twee documenten
+    </label>
+    <label class="switch"><input type="checkbox" id="tour" checked> rondvlucht</label>
+    <h2>Documenten</h2>
+    <ul>__DOCUMENTS__</ul>
+    <h2>Verwijzingen</h2>
+    <ul>__LEGEND__</ul>
+  </div>
+</aside>
+
+<div id="brand" class="hud">
+  <div class="live"><i></i>CORPUS __COMMIT__</div>
+  <div class="muted">grote bol: document · middel: hoofdstuk · klein: sectie</div>
+</div>
+
+<aside id="card" class="hud" hidden></aside>
+
+<div id="hint">
+  <kbd>sleep</kbd> draaien · <kbd>scroll</kbd> zoomen · <kbd>wijs aan</kbd> verbindingen ·
+  <kbd>klik</kbd> invliegen · <kbd>klik ernaast</kbd> terug · <kbd>H</kbd> paneel
+</div>
+
+<script type="module">
+  // The same library and versions as apps/liveview.
+  import ForceGraph3D from 'https://esm.sh/3d-force-graph@1.80.3?deps=three@0.187.0';
+  import * as THREE from 'https://esm.sh/three@0.187.0';
+  import { UnrealBloomPass } from
+    'https://esm.sh/three@0.187.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+
+  const data = __DATA__;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const state = { crossOnly: false, focus: null, hover: null, related: new Set() };
+  const card = document.getElementById('card');
+  const panel = document.getElementById('panel');
+  const tour = document.getElementById('tour');
+  const count = document.getElementById('count');
+  const labels = document.getElementById('labels');
+
+  const endId = (end) => (typeof end === 'object' ? end.id : end);
+  const touches = (link, id) => endId(link.source) === id || endId(link.target) === id;
+  const isReference = (link) => link.kind === 'refers_to';
+
+  function faded(hex, alpha) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  // Per node its references out and in, counted before the library turns link ends into objects.
+  const degree = new Map(data.nodes.map((node) => [node.id, { out: 0, in: 0 }]));
+  for (const link of data.links.filter(isReference)) {
+    degree.get(link.source).out += 1;
+    degree.get(link.target).in += 1;
+  }
+  const parentOf = new Map(
+    data.links.filter((l) => l.kind === 'part_of').map((l) => [l.source, l.target])
+  );
+
+  // What lights up and what fades: the references of the node under the pointer or in focus
+  // light up; with a node in focus, everything outside it and its neighbours fades.
+  const lit = (link) =>
+    isReference(link) && [state.focus, state.hover].some((id) => id && touches(link, id));
+  const faint = (link) => state.focus && !lit(link);
+  const isShown = (link) =>
+    !isReference(link) || !state.crossOnly || link.cross ||
+    (state.focus && touches(link, state.focus));
+
+  function linkColour(link) {
+    if (lit(link)) return link.hue;
+    if (!faint(link)) return link.colour;
+    return isReference(link) ? 'rgba(120,130,170,0.07)' : 'rgba(140,170,255,0.03)';
+  }
+
+  function linkWidth(link) {
+    if (!isReference(link)) return 0;
+    if (lit(link)) return 2.6;
+    return link.cross ? 1.8 : 0.6;
+  }
+
+  const particles = (link) => (!calm && link.cross && !faint(link) ? 3 : 0);
+  const nodeColour = (node) =>
+    state.focus && !state.related.has(node.id) ? faded(node.colour, 0.12) : node.colour;
+
+  // A node's neighbours: the nodes one reference away, and its own chapter and document.
+  function neighbours(id) {
+    const ids = new Set();
+    for (let up = id; up; up = parentOf.get(up)) ids.add(up);
+    for (const link of data.links.filter((l) => isReference(l) && touches(l, id))) {
+      ids.add(endId(link.source));
+      ids.add(endId(link.target));
+    }
+    return ids;
+  }
+
+  function restyle() {
+    graph.nodeColor(nodeColour).linkColor(linkColour).linkWidth(linkWidth)
+      .linkDirectionalParticles(particles);
+    for (const [node, label] of names) {
+      label.classList.toggle('dim', Boolean(state.focus) && !state.related.has(node.id));
+    }
+  }
+
+  // The world: a gradient sky and a neon grid floor.
+  function sky() {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 512 });
+    const context = canvas.getContext('2d');
+    const gradient = context.createRadialGradient(256, 190, 10, 256, 256, 400);
+    gradient.addColorStop(0, '#2b1866');
+    gradient.addColorStop(0.45, '#0e1446');
+    gradient.addColorStop(1, '#02030a');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 512, 512);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }
+
+  function gridFloor() {
+    const grid = new THREE.GridHelper(9000, 90, 0xff2e88, 0x2b3f86);
+    grid.position.y = -520;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.35;
+    return grid;
+  }
+
+  // A document: a turning wireframe shell around its ball, and its name as plain text above it.
+  const spinners = [];
+  const names = new Map();
+
+  function documentObject(node) {
+    const shell = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(26, 1),
+      new THREE.MeshBasicMaterial({
+        color: node.colour, wireframe: true, transparent: true, opacity: 0.45,
+      })
+    );
+    spinners.push(shell);
+    return shell;
+  }
+
+  for (const node of data.nodes.filter((n) => n.kind === 'document')) {
+    const label = element('div', 'doc-name', node.short);
+    label.style.setProperty('--c', node.colour);
+    labels.append(label);
+    names.set(node, label);
+  }
+
+  // Put an overlay at a point of the world, or hide it when the point is behind the camera.
+  function place(overlay, x, y, z) {
+    const point = new THREE.Vector3(x, y, z).project(graph.camera());
+    overlay.hidden = point.z > 1;
+    overlay.style.left = `${((point.x + 1) / 2) * innerWidth}px`;
+    overlay.style.top = `${((1 - point.y) / 2) * innerHeight}px`;
+  }
+
+  // The card of a node in focus: its name and every reference to and from it, with the words.
+  function referenceRow(link, id, nodeNames) {
+    const outgoing = endId(link.source) === id;
+    const other = nodeNames.get(endId(outgoing ? link.target : link.source));
+    const words = link.words.map((w) => `“${w}”`).join(' · ');
+    const row = element('div', 'ref', '');
+    row.style.setProperty('--c', link.hue);
+    row.append(element('b', '', `${outgoing ? '→' : '←'} ${other}`), element('span', '', words));
+    return row;
+  }
+
+  function cardButtons() {
+    const buttons = element('div', 'buttons', '');
+    const fold = element('button', '', '–');
+    const close = element('button', '', '✕');
+    fold.title = 'Inklappen';
+    fold.addEventListener('click', () => {
+      fold.textContent = card.classList.toggle('folded') ? '+' : '–';
+    });
+    close.addEventListener('click', clearFocus);
+    buttons.append(fold, close);
+    return buttons;
+  }
+
+  function showCard(node) {
+    const nodeNames = new Map(data.nodes.map((n) => [n.id, n.name]));
+    const references = data.links.filter((link) => isReference(link) && touches(link, node.id));
+    const { out, in: incoming } = degree.get(node.id);
+    const list = element('div', 'refs', '');
+    list.append(...references.map((link) => referenceRow(link, node.id, nodeNames)));
+    card.classList.remove('folded');
+    card.replaceChildren(
+      cardButtons(),
+      element('div', 'eyebrow', 'meer informatie'),
+      element('h3', '', node.name),
+      element('div', 'muted', `${out} uitgaand · ${incoming} inkomend`),
+      list
+    );
+    card.hidden = false;
+    fitFourRows(list);
+  }
+
+  // A list shows four references at most; past four it scrolls, with the bar in the HUD's colours.
+  function fitFourRows(list) {
+    const rows = list.children;
+    list.style.maxHeight = rows.length > 4 ? `${rows[3].offsetTop + rows[3].offsetHeight + 4}px` : '';
+  }
+
+  // Hover: light up the node's references and float its number of connections above it.
+  let hovered = null;
+
+  function hoverOn(node) {
+    hovered = node;
+    state.hover = node ? node.id : null;
+    document.body.style.cursor = node ? 'pointer' : '';
+    if (node) {
+      const { out, in: incoming } = degree.get(node.id);
+      count.style.setProperty('--c', node.colour);
+      count.replaceChildren(
+        element('b', '', String(out + incoming)),
+        element('span', '', `verbindingen · ${out} uit · ${incoming} in`)
+      );
+    }
+    restyle();
+  }
+
+  // Focus: fly to a node, fade the rest and show the card; a click beside any node ends it.
+  function focusOn(node) {
+    state.focus = node.id;
+    state.related = neighbours(node.id);
+    const ratio = 1 + 260 / Math.max(1, Math.hypot(node.x, node.y, node.z));
+    const position = { x: node.x * ratio, y: node.y * ratio, z: node.z * ratio };
+    graph.cameraPosition(position, node, calm ? 0 : 1400);
+    setTour(false);
+    showCard(node);
+    restyle();
+    if (state.crossOnly) graph.linkVisibility(isShown);
+  }
+
+  function clearFocus() {
+    if (!state.focus) return;
+    state.focus = null;
+    state.related = new Set();
+    card.hidden = true;
+    restyle();
+    if (state.crossOnly) graph.linkVisibility(isShown);
+  }
+
+  function setTour(on) {
+    tour.checked = on;
+    graph.controls().autoRotate = on && !calm;
+  }
+
+  // Changing which links show restarts the layout for a moment; only its first stop fits the camera.
+  let fitted = false;
+  function fitOnce() {
+    if (fitted) return;
+    fitted = true;
+    graph.zoomToFit(calm ? 0 : 1600, 40);
+  }
+
+  // The network itself.
+  const graph = new ForceGraph3D(document.getElementById('graph'), { controlType: 'orbit' })
+    .backgroundColor('#02030a')
+    .showNavInfo(false)
+    .nodeVal('size')
+    .nodeLabel('tip')
+    .nodeOpacity(1)
+    .nodeResolution(16)
+    .nodeThreeObjectExtend(true)
+    .nodeThreeObject((node) => (node.kind === 'document' ? documentObject(node) : null))
+    .linkLabel('tip')
+    .linkOpacity(1)
+    .linkHoverPrecision(4)
+    .linkDirectionalArrowLength((link) => (isReference(link) ? 5 : 0))
+    .linkDirectionalArrowRelPos(1)
+    .linkDirectionalParticleWidth(3)
+    .linkDirectionalParticleSpeed(0.005)
+    .linkVisibility(isShown)
+    .onNodeHover(hoverOn)
+    .onNodeClick(focusOn)
+    .onLinkClick(clearFocus)
+    .onBackgroundClick(clearFocus)
+    .warmupTicks(120)
+    .cooldownTime(5000)
+    .onEngineStop(fitOnce)
+    .graphData(data);
+  restyle();
+
+  // The world around it, and a soft glow over everything bright.
+  const scene = graph.scene();
+  scene.background = sky();
+  scene.fog = new THREE.FogExp2(0x0b0a2c, 0.00024);
+  scene.add(gridFloor());
+  // The composer's buffers were made before the canvas had a size; set it after adding the pass,
+  // or the glow has an empty framebuffer and nothing draws.
+  const composer = graph.postProcessingComposer();
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.4, 0.35));
+  composer.setSize(innerWidth, innerHeight);
+
+  // The camera: fly in from far away, then circle slowly until someone takes over. It zooms to
+  // fit again a little later, because the first fit sees a layout still spreading.
+  const controls = graph.controls();
+  controls.autoRotateSpeed = 0.7;
+  controls.addEventListener('start', () => setTour(false));
+  setTour(true);
+  graph.cameraPosition({ x: 0, y: 300, z: 3200 });
+  setTimeout(() => graph.zoomToFit(calm ? 0 : 2400, 40), 1200);
+
+  // Every frame: turn the shells, and keep the names and the hover number above their nodes.
+  function frame() {
+    if (!calm) {
+      for (const shell of spinners) {
+        shell.rotation.x += 0.003;
+        shell.rotation.y += 0.005;
+      }
+    }
+    for (const [node, label] of names) place(label, node.x, node.y + 34, node.z);
+    count.hidden = !hovered;
+    if (hovered) place(count, hovered.x, hovered.y + Math.cbrt(hovered.size) * 4 + 6, hovered.z);
+    requestAnimationFrame(frame);
+  }
+  frame();
+
+  // The HUD: filter, tour, fold, keys and the size of the window.
+  function fold() {
+    const folded = panel.classList.toggle('folded');
+    document.getElementById('fold').textContent = folded ? '+' : '–';
+  }
+
+  document.getElementById('cross-only').addEventListener('change', (event) => {
+    state.crossOnly = event.target.checked;
+    document.body.classList.toggle('cross-only', state.crossOnly);
+    graph.linkVisibility(isShown);
+  });
+  tour.addEventListener('change', () => setTour(tour.checked));
+  document.getElementById('fold').addEventListener('click', fold);
+  addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') clearFocus();
+    if (event.key.toLowerCase() === 'h') fold();
+  });
+  addEventListener('resize', () => graph.width(innerWidth).height(innerHeight));
+</script>
+</body>
+</html>
