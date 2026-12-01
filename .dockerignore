@@ -11,3 +11,7 @@ tests
 build
 assets
 **/__pycache__
+# PolChat (PC-01): what Yarn and SvelteKit generate never goes into a build context
+apps/polchat/node_modules
+apps/polchat/.svelte-kit
+apps/polchat/build

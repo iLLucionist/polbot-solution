@@ -395,8 +395,10 @@ Style:
   in `@theme inline`, because a token refers to a variable of the style. So
   only utilities made from our tokens exist.
 - A style is one file in `src/themes/` that gives every token a value for
-  light and for dark, with `light-dark()`. The layout sets `color-scheme` on
-  the root element; no class changes with the mode, so no `dark:` variant.
+  light and for dark, with `light-dark()`. The layout sets `data-mode` on the
+  root element; `app.css` turns it into `color-scheme`, because Tailwind's
+  Lightning CSS rewrites `light-dark()` so that only a `color-scheme` in a CSS
+  rule switches it. No class changes with the mode, so no `dark:` variant.
 - Utilities in the markup: no literal colour, no arbitrary value (`[…]`, or
   `(…)` around a variable), no `@apply`. A scoped `<style>` only for what a
   utility does not cover well (a keyframe, a pseudo-element), in plain CSS
@@ -418,7 +420,7 @@ Tests, next to those of both apps:
 - `no file under lib holds a colour or an arbitrary value`, also in a
   `<style>` block, and every token
   reaches the contrast of its kind on its ground, light and dark (4.5 to 1 for
-  text, 3 to 1 for a surface or a line).
+  text, 3 to 1 for an icon, a focus ring or a graph colour).
 - `yarn run test` runs the projects `unit` and `component`; the base path of
   the address and the build check is `/polchat`.
 

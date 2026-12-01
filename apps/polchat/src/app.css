@@ -1,0 +1,165 @@
+/*
+ * Tailwind, the style, and the tokens handed to Tailwind. The default theme is
+ * off, so the only utilities are those made from the tokens below (CLAUDE.md,
+ * PolChat, "Style").
+ */
+@import 'tailwindcss';
+@import './themes/polbot.css';
+
+@theme {
+	--*: initial;
+}
+
+/* inline: a utility holds var(--style-…) itself, so the token follows the style and the mode */
+@theme inline {
+	/* Colour */
+	--color-bg: var(--style-color-bg);
+	--color-sidebar: var(--style-color-sidebar);
+	--color-surface: var(--style-color-surface);
+	--color-material: var(--style-color-material);
+	--color-fill: var(--style-color-fill);
+	--color-fill-strong: var(--style-color-fill-strong);
+	--color-bubble: var(--style-color-bubble);
+	--color-separator: var(--style-color-separator);
+	--color-label: var(--style-color-label);
+	--color-label-secondary: var(--style-color-label-secondary);
+	--color-icon: var(--style-color-icon);
+	--color-brand: var(--style-color-brand);
+	--color-accent: var(--style-color-accent);
+	--color-on-accent: var(--style-color-on-accent);
+	--color-accent-text: var(--style-color-accent-text);
+	--color-accent-soft: var(--style-color-accent-soft);
+	--color-warning-text: var(--style-color-warning-text);
+	--color-warning-soft: var(--style-color-warning-soft);
+	--color-danger: var(--style-color-danger);
+	--color-on-danger: var(--style-color-on-danger);
+	--color-danger-soft: var(--style-color-danger-soft);
+	--color-scrim: var(--style-color-scrim);
+	--color-graph-1: var(--style-color-graph-1);
+	--color-graph-2: var(--style-color-graph-2);
+	--color-graph-3: var(--style-color-graph-3);
+	--color-graph-4: var(--style-color-graph-4);
+	--color-graph-5: var(--style-color-graph-5);
+	--color-graph-6: var(--style-color-graph-6);
+
+	/* Typography: each text token carries its line height and weight, so no leading-* exists */
+	--font-sans: var(--style-font-sans);
+	--default-font-family: var(--style-font-sans);
+	--font-weight-regular: var(--style-font-weight-regular);
+	--font-weight-medium: var(--style-font-weight-medium);
+	--font-weight-semibold: var(--style-font-weight-semibold);
+	--text-large-title: var(--style-text-large-title);
+	--text-large-title--line-height: var(--style-text-large-title-leading);
+	--text-large-title--font-weight: var(--style-font-weight-semibold);
+	--text-large-title--letter-spacing: var(--style-text-large-title-tracking);
+	--text-title: var(--style-text-title);
+	--text-title--line-height: var(--style-text-title-leading);
+	--text-title--font-weight: var(--style-font-weight-semibold);
+	--text-headline: var(--style-text-headline);
+	--text-headline--line-height: var(--style-text-headline-leading);
+	--text-headline--font-weight: var(--style-font-weight-semibold);
+	--text-body: var(--style-text-body);
+	--text-body--line-height: var(--style-text-body-leading);
+	--text-body--font-weight: var(--style-font-weight-regular);
+	--text-callout: var(--style-text-callout);
+	--text-callout--line-height: var(--style-text-callout-leading);
+	--text-callout--font-weight: var(--style-font-weight-regular);
+	--text-subhead: var(--style-text-subhead);
+	--text-subhead--line-height: var(--style-text-subhead-leading);
+	--text-subhead--font-weight: var(--style-font-weight-regular);
+	--text-footnote: var(--style-text-footnote);
+	--text-footnote--line-height: var(--style-text-footnote-leading);
+	--text-footnote--font-weight: var(--style-font-weight-regular);
+	--text-caption: var(--style-text-caption);
+	--text-caption--line-height: var(--style-text-caption-leading);
+	--text-caption--font-weight: var(--style-font-weight-semibold);
+
+	/* Space and measure: p-4 is 16 px; the named measures give h-control-md, w-sidebar and so on */
+	--spacing: var(--style-space);
+	--spacing-control-sm: var(--style-control-sm);
+	--spacing-control-row: var(--style-control-row);
+	--spacing-control-md: var(--style-control-md);
+	--spacing-control-row-phone: var(--style-control-row-phone);
+	--spacing-control-md-phone: var(--style-control-md-phone);
+	--spacing-sidebar: var(--style-sidebar-width);
+	--spacing-rail: var(--style-rail-width);
+	--spacing-header: var(--style-header-height);
+	--spacing-gutter: var(--style-gutter);
+	--spacing-gutter-phone: var(--style-gutter-phone);
+	--spacing-icon: var(--style-icon);
+	--spacing-icon-sm: var(--style-icon-sm);
+	--container-reading: var(--style-reading-width);
+
+	/* Shapes and depth */
+	--radius-sm: var(--style-radius-sm);
+	--radius-md: var(--style-radius-md);
+	--radius-lg: var(--style-radius-lg);
+	--radius-xl: var(--style-radius-xl);
+	--radius-full: var(--style-radius-full);
+	--shadow-raised: var(--style-shadow-raised);
+	--shadow-overlay: var(--style-shadow-overlay);
+	--blur-material: var(--style-material-blur);
+
+	/* Motion: transition takes the duration and ease of the style; the spinner and the caret */
+	--ease-standard: var(--style-ease);
+	--default-transition-duration: var(--style-duration);
+	--default-transition-timing-function: var(--style-ease);
+	--animate-spin: spin var(--style-spin) linear infinite;
+	--animate-blink: blink var(--style-blink) steps(2) infinite;
+
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@keyframes blink {
+		50% {
+			opacity: 0;
+		}
+	}
+}
+
+/* The one breakpoint (style guide: below 768 px the sidebar becomes a drawer); a media query cannot read a variable */
+@theme {
+	--breakpoint-md: 768px;
+}
+
+@layer base {
+	/*
+	 * Light or dark follows the system, unless the layout sets data-mode on the root element.
+	 * Tailwind's Lightning CSS turns light-dark() into two variables that only a color-scheme
+	 * in a CSS rule switches; a color-scheme set as an inline style would change no colour.
+	 */
+	:root {
+		color-scheme: light dark;
+	}
+	:root[data-mode='light'] {
+		color-scheme: light;
+	}
+	:root[data-mode='dark'] {
+		color-scheme: dark;
+	}
+
+	body {
+		background-color: var(--color-bg);
+		color: var(--color-label);
+		font-size: var(--text-body);
+		line-height: var(--text-body--line-height);
+		-webkit-font-smoothing: antialiased;
+	}
+
+	:focus-visible {
+		outline: var(--style-focus-width) solid var(--color-accent);
+		outline-offset: var(--style-focus-offset);
+	}
+
+	/* With reduced motion asked, the end state shows at once */
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		::before,
+		::after {
+			animation: none !important;
+			transition: none !important;
+		}
+	}
+}
