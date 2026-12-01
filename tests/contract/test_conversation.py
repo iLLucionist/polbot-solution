@@ -12,19 +12,26 @@ from tests.chat_turn import (
     REWRITTEN,
     START,
     Fakes,
+    counted_ids,
     make_service,
     model_call,
     only_final,
     run_turn,
+    ticking_clock,
 )
+from tests.fakes.embed_question import FakeEmbedder
 from tests.fakes.generator import FakeGenerator
 from tests.fakes.retriever import FakeRetriever
+from tests.fakes.search_query_client import FakeSearchQueryClient
 
 from polbot.conversation.memory_store import MemoryConversationStore
 from polbot.conversation.session import Session, Turn
 from polbot.generation.follow_up import FOLLOW_UP_MARKER
 from polbot.generation.grounded_prompt import build_prompt
 from polbot.main import build_conversation_store
+from polbot.retrieval.search_retriever import SearchRetriever
+from polbot.retrieval.security_filter import security_filter
+from polbot.services.chat_service import ChatService
 from polbot.settings import Settings
 
 MakeSettings = Callable[..., Settings]
@@ -104,6 +111,31 @@ def test_session_is_not_shared_between_users(make_settings: MakeSettings) -> Non
     assert store.sessions[(CONVERSATION, OTHER_USER.object_id)] == Session(
         turns=(Turn(FOLLOW_UP, KEPT_ANSWER),), last_turn_at=START
     )
+
+
+def test_rewritten_question_carries_the_security_filter(make_settings: MakeSettings) -> None:
+    store = MemoryConversationStore()
+    store.sessions[(CONVERSATION, PRINCIPAL.object_id)] = open_session()
+    fakes = Fakes(conversations=store)
+    search = FakeSearchQueryClient()
+    service = ChatService(
+        make_settings(conversation_state="memory"),
+        fakes.authorization,
+        SearchRetriever(search, FakeEmbedder(), candidates=30),
+        fakes.generator,
+        rewriter=fakes.rewriter,
+        conversations=store,
+        source_links=fakes.source_links,
+        audit=fakes.audit,
+        now=ticking_clock(),
+        new_id=counted_ids(),
+    )
+
+    asyncio.run(service.handle(PRINCIPAL, FOLLOW_UP, fakes.channel, CONVERSATION))
+
+    assert [(query["search_text"], query["filter"]) for query in search.queries] == [
+        (REWRITTEN, security_filter(("all-employees",)))
+    ]
 
 
 def test_conversation_state_off_changes_nothing(make_settings: MakeSettings) -> None:
