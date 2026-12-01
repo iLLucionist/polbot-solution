@@ -1,4 +1,4 @@
-// PolChat: SvelteKit 3 with Tailwind CSS 4, built to static files under /polchat (PC-01).
+// PolChat: SvelteKit 3 with Tailwind CSS 4, built to static files under /polchat (CHAT-01).
 import { execSync } from 'node:child_process';
 
 import adapter from '@sveltejs/adapter-static';
