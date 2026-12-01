@@ -1,0 +1,42 @@
+# The settings of the benchmark of design §14 (M0-C18 unit K2). The run scripts read this
+# file, so the benchmark runs again on another corpus build or with other variants without
+# a change of code. The corpus build and the trial index are not named here: each run gets
+# the record of its trial index as an argument.
+
+# How the benchmark searches: once per way and question, with this many candidates.
+search_ways:
+  hybrid: {kind: hybrid, candidates: 30}
+  semantic: {kind: semantic, candidates: 50}
+
+# The choices from the hits, as the app makes them: topK and the limit per document.
+selections:
+  hybrid-8-3: {search_way: hybrid, top_k: 8, max_chunks_per_source: 3}
+  hybrid-12-5: {search_way: hybrid, top_k: 12, max_chunks_per_source: 5}
+  hybrid-16-16: {search_way: hybrid, top_k: 16, max_chunks_per_source: 16}
+  semantic-12-5: {search_way: semantic, top_k: 12, max_chunks_per_source: 5}
+
+# Every other selection is compared with this one.
+baseline: hybrid-12-5
+
+# The answers: per variant a selection or a ceiling (corpus, places), in this order, each
+# round of every question. Without reasoning_effort a variant follows
+# config/application.yaml, so it measures the app as it stands.
+rounds: 3
+variants:
+  - {name: hybrid-8-3, context: hybrid-8-3}
+  - {name: hybrid-12-5, context: hybrid-12-5}
+  - {name: hybrid-16-16, context: hybrid-16-16}
+  - {name: semantic-12-5, context: semantic-12-5}
+  - {name: hybrid-8-3-low, context: hybrid-8-3, reasoning_effort: low}
+  - {name: places, context: places}
+  - {name: corpus, context: corpus}
+
+# The one call per question that locates the places, and the judge per answer.
+places: {reasoning_effort: medium, max_output_tokens: 12000}
+judge: {reasoning_effort: low, max_output_tokens: 3000}
+
+# The sample of judgments the session labels by hand, and the seed of that sample and of
+# the paired permutation test.
+label_count: 60
+seed: 2026
+permutation_rounds: 10000
