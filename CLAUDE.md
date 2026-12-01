@@ -444,5 +444,5 @@ Design §14.1 is the test strategy. In short:
   `test_zero_hits_makes_no_model_call`.
 - No coverage percentage in M0: every outcome and every invariant has a test
   that names it.
-- What only shows in Teams is checked by hand and recorded with a date under
-  Findings in the PBI.
+- What only shows in Teams is checked by hand and recorded with a date in the
+  Findings of the PBI.
