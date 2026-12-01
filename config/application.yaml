@@ -25,7 +25,9 @@ turnTimeoutSeconds: 90
 # Longer than the 30 seconds the Teams SDK waits for the first chunk of a stream, so
 # that the plain message for a user who cannot stream still fits.
 finalMessageTimeoutSeconds: 45
-maxOutputTokens: 2000
+# The ceiling of one model call, reasoning tokens included: with reasoning medium,
+# 2000 left 7 of 39 answers without text (design §17, measured on 2026-11-28).
+maxOutputTokens: 6000
 
 # Validity of a read link to a source (design §13.7).
 sourceLinkTtlHours: 24
@@ -45,7 +47,8 @@ chatModel: gpt-5.4-mini
 chatModelVersion: "2026-03-17"
 chatDeploymentType: DataZoneStandard
 chatCapacity: 100
-reasoningEffort: low
+# medium since 2026-11-30: a middle ground until M0-C18 measures low against medium.
+reasoningEffort: medium
 embeddingModel: text-embedding-3-large
 embeddingModelVersion: "1"
 embeddingDeploymentType: Standard
