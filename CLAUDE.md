@@ -198,9 +198,10 @@ General:
 ### Svelte and TypeScript
 
 The rules for the two frontends (`apps/liveview/`, `apps/polchat/`) are in
-`.claude/rules/svelte-typescript.md`. Claude Code loads that file when a file
-under those folders is read or written; read it yourself before planning
-frontend work.
+`.claude/rules/svelte-typescript.md`. Claude Code loads that file by itself
+only once a file under those folders is read or written. So read it with the
+Read tool before you plan, refine or review anything for a frontend: a PBI of
+the epic PolChat, the live view, or code under those folders.
 
 ## Tests
 
