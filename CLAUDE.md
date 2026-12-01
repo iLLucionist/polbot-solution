@@ -8,10 +8,14 @@ it is not in Git. `docs/NOTES.md` here holds the builder's commands for building
 deploying and inspecting; update it in the same unit when a script, resource or
 name it mentions changes.
 
-Read `../polbot-design/CLAUDE.md` first. It holds the language rules, where
-the design, the backlog and the notes are, the rule that the design is the
-source of truth, and the working rules. All of it applies here. The line
-below imports that file.
+`../polbot-design/CLAUDE.md` holds the language rules, where the design, the
+backlog and the notes are, the rule that the design is the source of truth,
+and the working rules. All of it applies here. The line below imports that
+file, so in the main checkout it is in your context from the start: do not
+read it again. In a worktree under `.claude/worktrees/` the import does not
+resolve: there, always read `~/Projects/polbot-design/CLAUDE.md` before
+anything else. Do the same anywhere else when its section "Working in units"
+is not in your context: the import needs a one-time approval on each machine.
 
 @../polbot-design/CLAUDE.md
 
